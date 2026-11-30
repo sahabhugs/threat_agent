@@ -1,0 +1,5 @@
+{"inputs": [["agent.test.operations.v1", 0, 0], ["agent.test.fusion.v1", 0, 0], ["agent.test.fusion.v1", 0, 1]]}
+{"topic": "agent.test.errors.v1", "offset": 0, "source": {"topic": "agent.test.fusion.v1", "partition": 0, "offset": 0, "timestamp": 1795080571879}, "message_id": "3e1b66fd14b0b0182f9dfffff73569c680fb78ac7563a4b6ab9242f1a59b96dc", "status": null, "code": "SANDBOX_FIXTURE_REJECTED", "detail": null}
+{"topic": "agent.test.threat-results.v1", "offset": 0, "source": {"topic": "agent.test.fusion.v1", "partition": 0, "offset": 1, "timestamp": 1795080571886}, "message_id": "69fda3937a710970894ff6ff7e5326d7ddde48c53385e2ca11688d8cd07e90b9", "status": "REQUIRES_REVIEW", "code": "NO_SENSOR_EVIDENCE", "detail": null}
+{"topic": "agent.test.fusion.v1", "committed": 2, "end": 2}
+{"topic": "agent.test.operations.v1", "committed": 1, "end": 1}

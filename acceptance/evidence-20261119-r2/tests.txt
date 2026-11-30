@@ -1,0 +1,142 @@
+test_api_cannot_bind_off_loopback_with_debug_disabled (test_api.ApiTest.test_api_cannot_bind_off_loopback_with_debug_disabled) ... ok
+test_debug_coordinates_do_not_collide_after_app_restart (test_api.ApiTest.test_debug_coordinates_do_not_collide_after_app_restart) ... ERROR
+test_debug_database_cannot_be_opened_in_the_main_runtime (test_api.ApiTest.test_debug_database_cannot_be_opened_in_the_main_runtime) ... ok
+test_debug_main_refuses_unknown_data_instead_of_storing_it (test_api.ApiTest.test_debug_main_refuses_unknown_data_instead_of_storing_it) ... ERROR
+test_debug_uses_durable_validated_workflow (test_api.ApiTest.test_debug_uses_durable_validated_workflow) ... ERROR
+test_health_and_debug_disabled_by_default (test_api.ApiTest.test_health_and_debug_disabled_by_default) ... ERROR
+test_same_database_cannot_be_used_through_two_connections (test_api.ApiTest.test_same_database_cannot_be_used_through_two_connections) ... ok
+test_generator_creates_120_unlabeled_stratified_cases (test_dataset.DatasetTest.test_generator_creates_120_unlabeled_stratified_cases) ... ok
+test_a_business_shaped_report_on_a_test_topic_is_rejected_before_storage (test_durable_pipeline.DurablePipelineTest.test_a_business_shaped_report_on_a_test_topic_is_rejected_before_storage) ... ok
+test_bad_message_isolated_and_error_published (test_durable_pipeline.DurablePipelineTest.test_bad_message_isolated_and_error_published) ... ok
+test_duplicate_coordinate_has_one_outbox_result (test_durable_pipeline.DurablePipelineTest.test_duplicate_coordinate_has_one_outbox_result) ... ok
+test_error_output_does_not_echo_untrusted_field_names (test_durable_pipeline.DurablePipelineTest.test_error_output_does_not_echo_untrusted_field_names) ... ok
+test_fusion_waits_then_reprocesses_when_operation_arrives (test_durable_pipeline.DurablePipelineTest.test_fusion_waits_then_reprocesses_when_operation_arrives) ... ok
+test_kafka_fixture_rejection_is_redacted_and_replayable (test_durable_pipeline.DurablePipelineTest.test_kafka_fixture_rejection_is_redacted_and_replayable) ... ok
+test_network_share_path_is_rejected_before_filesystem_resolution (test_durable_pipeline.DurablePipelineTest.test_network_share_path_is_rejected_before_filesystem_resolution) ... skipped 'Windows UNC path semantics'
+test_partial_operation_update_merges_leaf_fields (test_durable_pipeline.DurablePipelineTest.test_partial_operation_update_merges_leaf_fields) ... ok
+test_published_outbox_is_not_returned_after_restart (test_durable_pipeline.DurablePipelineTest.test_published_outbox_is_not_returned_after_restart) ... ok
+test_record_metadata_supplies_optional_timestamp_and_fusion_id (test_durable_pipeline.DurablePipelineTest.test_record_metadata_supplies_optional_timestamp_and_fusion_id) ... ok
+test_replay_cannot_replace_a_queued_body_with_an_authorized_fixture (test_durable_pipeline.DurablePipelineTest.test_replay_cannot_replace_a_queued_body_with_an_authorized_fixture) ... ok
+test_runtime_expires_raw_and_derived_records_by_local_retention_clock (test_durable_pipeline.DurablePipelineTest.test_runtime_expires_raw_and_derived_records_by_local_retention_clock) ... ok
+test_runtime_refuses_database_marked_before_fixture_validation (test_durable_pipeline.DurablePipelineTest.test_runtime_refuses_database_marked_before_fixture_validation) ... ok
+test_runtime_refuses_to_adopt_database_from_the_old_prototype (test_durable_pipeline.DurablePipelineTest.test_runtime_refuses_to_adopt_database_from_the_old_prototype) ... ok
+test_runtime_rejects_a_database_path_inside_the_checkout (test_durable_pipeline.DurablePipelineTest.test_runtime_rejects_a_database_path_inside_the_checkout) ... ok
+test_runtime_rejects_an_input_topic_outside_the_sandbox_before_storage (test_durable_pipeline.DurablePipelineTest.test_runtime_rejects_an_input_topic_outside_the_sandbox_before_storage) ... ok
+test_sqlite_wal_reparse_point_is_rejected_before_opening (test_durable_pipeline.DurablePipelineTest.test_sqlite_wal_reparse_point_is_rejected_before_opening) ... skipped 'Windows reparse-point attributes'
+test_waiting_fusion_is_recovered_after_restart_window (test_durable_pipeline.DurablePipelineTest.test_waiting_fusion_is_recovered_after_restart_window) ... ok
+test_broker_discovery_cannot_dial_another_address (test_kafka_adapter.KafkaAdapterTest.test_broker_discovery_cannot_dial_another_address) ... ok
+test_legacy_outbox_cannot_republish_input_from_outside_the_sandbox (test_kafka_adapter.KafkaAdapterTest.test_legacy_outbox_cannot_republish_input_from_outside_the_sandbox) ... ok
+test_legacy_outbox_cannot_send_to_unapproved_destination (test_kafka_adapter.KafkaAdapterTest.test_legacy_outbox_cannot_send_to_unapproved_destination) ... ok
+test_outbox_cannot_publish_a_result_marked_as_not_requiring_human_review (test_kafka_adapter.KafkaAdapterTest.test_outbox_cannot_publish_a_result_marked_as_not_requiring_human_review) ... ok
+test_pending_outbox_is_marked_only_after_send (test_kafka_adapter.KafkaAdapterTest.test_pending_outbox_is_marked_only_after_send) ... ok
+test_unsafe_configuration_is_rejected_before_opening_runtime (test_kafka_adapter.KafkaAdapterTest.test_unsafe_configuration_is_rejected_before_opening_runtime) ... ok
+test_waiting_for_first_send_does_not_publish_a_later_expired_item (test_kafka_adapter.KafkaAdapterTest.test_waiting_for_first_send_does_not_publish_a_later_expired_item) ... ok
+test_duplicate_fusion_does_not_publish_twice (test_runner.RunnerTest.test_duplicate_fusion_does_not_publish_twice) ... ok
+test_runner_rejects_non_sandbox_result_topic (test_runner.RunnerTest.test_runner_rejects_non_sandbox_result_topic) ... ok
+test_shadow_result_contains_native_and_compatibility (test_runner.RunnerTest.test_shadow_result_contains_native_and_compatibility) ... ok
+test_adapter_rejects_external_http_and_https_endpoints (test_transport.TransportTest.test_adapter_rejects_external_http_and_https_endpoints) ... ok
+test_cli_smoke_only_uses_built_in_fixture_and_prints_status (test_transport.TransportTest.test_cli_smoke_only_uses_built_in_fixture_and_prints_status) ... ok
+test_embedded_backend_rejects_network_model_path_before_loading (test_transport.TransportTest.test_embedded_backend_rejects_network_model_path_before_loading) ... skipped 'Windows UNC path semantics'
+test_embedded_llama_uses_same_structured_contract (test_transport.TransportTest.test_embedded_llama_uses_same_structured_contract) ... ok
+test_local_model_parses_bounded_structured_response (test_transport.TransportTest.test_local_model_parses_bounded_structured_response) ... ok
+test_local_transport_does_not_follow_redirects (test_transport.TransportTest.test_local_transport_does_not_follow_redirects) ... ok
+test_local_transport_ignores_environment_http_proxy (test_transport.TransportTest.test_local_transport_ignores_environment_http_proxy) ... ok
+test_model_connection_failure_is_explicit (test_transport.TransportTest.test_model_connection_failure_is_explicit) ... ok
+test_runtime_rejects_remote_model_even_with_credentials (test_transport.TransportTest.test_runtime_rejects_remote_model_even_with_credentials) ... ok
+test_sqlite_snapshot_survives_reopen (test_transport.TransportTest.test_sqlite_snapshot_survives_reopen) ... ok
+test_action_status_is_retained_locally_without_exposing_a_digest (test_workflow.WorkflowTest.test_action_status_is_retained_locally_without_exposing_a_digest) ... ok
+test_bounded_array_factor_from_small_local_model_is_normalized (test_workflow.WorkflowTest.test_bounded_array_factor_from_small_local_model_is_normalized) ... ok
+test_complete_input_and_evidence (test_workflow.WorkflowTest.test_complete_input_and_evidence) ... ok
+test_invalid_blob_is_rejected_before_history_write (test_workflow.WorkflowTest.test_invalid_blob_is_rejected_before_history_write) ... ok
+test_missing_operation_is_insufficient (test_workflow.WorkflowTest.test_missing_operation_is_insufficient) ... ok
+test_missing_required_radar_field_rejected (test_workflow.WorkflowTest.test_missing_required_radar_field_rejected) ... ok
+test_model_cannot_invent_evidence (test_workflow.WorkflowTest.test_model_cannot_invent_evidence) ... ok
+test_model_failure_has_explicit_status (test_workflow.WorkflowTest.test_model_failure_has_explicit_status) ... ok
+test_model_text_fields_have_type_and_size_limits (test_workflow.WorkflowTest.test_model_text_fields_have_type_and_size_limits) ... ok
+test_null_optional_kinematics_also_degrades_without_processing_error (test_workflow.WorkflowTest.test_null_optional_kinematics_also_degrades_without_processing_error) ... ok
+test_optional_kinematics_can_be_missing_but_requires_review (test_workflow.WorkflowTest.test_optional_kinematics_can_be_missing_but_requires_review) ... ok
+test_percent_confidence_from_small_model_is_audited_and_normalized (test_workflow.WorkflowTest.test_percent_confidence_from_small_model_is_audited_and_normalized) ... ok
+test_public_snapshot_digest_is_independent_of_action_status (test_workflow.WorkflowTest.test_public_snapshot_digest_is_independent_of_action_status) ... ok
+test_quality_enum_must_be_integer (test_workflow.WorkflowTest.test_quality_enum_must_be_integer) ... ok
+test_same_time_different_plans_require_review (test_workflow.WorkflowTest.test_same_time_different_plans_require_review) ... ok
+test_unknown_field_rejected (test_workflow.WorkflowTest.test_unknown_field_rejected) ... ok
+test_whitelist_conflict_requires_review (test_workflow.WorkflowTest.test_whitelist_conflict_requires_review) ... ok
+test_whitelist_is_evidence_not_override (test_workflow.WorkflowTest.test_whitelist_is_evidence_not_override) ... ok
+
+======================================================================
+ERROR: test_debug_coordinates_do_not_collide_after_app_restart (test_api.ApiTest.test_debug_coordinates_do_not_collide_after_app_restart)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_api.py", line 130, in test_debug_coordinates_do_not_collide_after_app_restart
+    store, debug_store, first = self.make_client(folder, True)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_api.py", line 22, in make_client
+    from fastapi.testclient import TestClient
+  File "/usr/local/lib/python3.11/site-packages/fastapi/testclient.py", line 1, in <module>
+    from starlette.testclient import TestClient as TestClient  # noqa
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/starlette/testclient.py", line 34, in <module>
+    raise RuntimeError(
+RuntimeError: The starlette.testclient module requires the httpx2 package to be installed.
+You can install this with:
+    $ pip install httpx2
+
+
+======================================================================
+ERROR: test_debug_main_refuses_unknown_data_instead_of_storing_it (test_api.ApiTest.test_debug_main_refuses_unknown_data_instead_of_storing_it)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_api.py", line 111, in test_debug_main_refuses_unknown_data_instead_of_storing_it
+    from fastapi.testclient import TestClient
+  File "/usr/local/lib/python3.11/site-packages/fastapi/testclient.py", line 1, in <module>
+    from starlette.testclient import TestClient as TestClient  # noqa
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/starlette/testclient.py", line 34, in <module>
+    raise RuntimeError(
+RuntimeError: The starlette.testclient module requires the httpx2 package to be installed.
+You can install this with:
+    $ pip install httpx2
+
+
+======================================================================
+ERROR: test_debug_uses_durable_validated_workflow (test_api.ApiTest.test_debug_uses_durable_validated_workflow)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_api.py", line 47, in test_debug_uses_durable_validated_workflow
+    store, debug_store, client = self.make_client(folder, True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_api.py", line 22, in make_client
+    from fastapi.testclient import TestClient
+  File "/usr/local/lib/python3.11/site-packages/fastapi/testclient.py", line 1, in <module>
+    from starlette.testclient import TestClient as TestClient  # noqa
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/starlette/testclient.py", line 34, in <module>
+    raise RuntimeError(
+RuntimeError: The starlette.testclient module requires the httpx2 package to be installed.
+You can install this with:
+    $ pip install httpx2
+
+
+======================================================================
+ERROR: test_health_and_debug_disabled_by_default (test_api.ApiTest.test_health_and_debug_disabled_by_default)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_api.py", line 38, in test_health_and_debug_disabled_by_default
+    store, debug_store, client = self.make_client(folder, False)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/tests/test_api.py", line 22, in make_client
+    from fastapi.testclient import TestClient
+  File "/usr/local/lib/python3.11/site-packages/fastapi/testclient.py", line 1, in <module>
+    from starlette.testclient import TestClient as TestClient  # noqa
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/starlette/testclient.py", line 34, in <module>
+    raise RuntimeError(
+RuntimeError: The starlette.testclient module requires the httpx2 package to be installed.
+You can install this with:
+    $ pip install httpx2
+
+
+----------------------------------------------------------------------
+Ran 64 tests in 9.795s
+
+FAILED (errors=4, skipped=3)

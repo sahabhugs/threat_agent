@@ -1,0 +1,94 @@
+{
+  "schema_version": "expert-agreement-report-v1",
+  "expert_count": 3,
+  "case_count": 20,
+  "status_distribution": {
+    "SKIP_WHITELIST": 2,
+    "LABELED": 14,
+    "REQUIRES_REVIEW": 4
+  },
+  "level_distribution_for_labeled_cases": {
+    "5": 3,
+    "4": 3,
+    "3": 3,
+    "2": 3,
+    "1": 2
+  },
+  "three_expert_final_core_agreement": 1.0,
+  "three_expert_first_round_core_agreement": 0.9,
+  "first_round_pairwise_labeled_level_metrics": [
+    {
+      "experts": [
+        "expert_root",
+        "expert_a"
+      ],
+      "n": 14,
+      "ordinal_mae": 0.0,
+      "quadratic_weighted_kappa": 1.0
+    },
+    {
+      "experts": [
+        "expert_root",
+        "expert_b"
+      ],
+      "n": 14,
+      "ordinal_mae": 0.0,
+      "quadratic_weighted_kappa": 1.0
+    },
+    {
+      "experts": [
+        "expert_a",
+        "expert_b"
+      ],
+      "n": 14,
+      "ordinal_mae": 0.0,
+      "quadratic_weighted_kappa": 1.0
+    }
+  ],
+  "final_round_pairwise_labeled_level_metrics": [
+    {
+      "experts": [
+        "expert_root",
+        "expert_a"
+      ],
+      "n": 14,
+      "ordinal_mae": 0.0,
+      "quadratic_weighted_kappa": 1.0
+    },
+    {
+      "experts": [
+        "expert_root",
+        "expert_b"
+      ],
+      "n": 14,
+      "ordinal_mae": 0.0,
+      "quadratic_weighted_kappa": 1.0
+    },
+    {
+      "experts": [
+        "expert_a",
+        "expert_b"
+      ],
+      "n": 14,
+      "ordinal_mae": 0.0,
+      "quadratic_weighted_kappa": 1.0
+    }
+  ],
+  "initial_review_note": {
+    "affected_cases": [
+      "TRAJ-09-F1",
+      "TRAJ-09-F2"
+    ],
+    "difference": "Expert A initially retained a non-gold candidate rule score while all experts required review.",
+    "resolution": "After explicit gold-label clarification, all experts set gold score and level to null; current candidates were rechecked."
+  },
+  "split": {
+    "method": "trajectory_group_holdout",
+    "train_cases": 12,
+    "evaluation_cases": 8,
+    "train_trajectory_groups": 6,
+    "evaluation_trajectory_groups": 4,
+    "trajectory_leakage_count": 0
+  },
+  "calibration_status": "NOT_ESTIMABLE_FROM_20_CONTROLLED_SIMULATION_CASES; requires a larger independent real-world adjudicated set"
+}

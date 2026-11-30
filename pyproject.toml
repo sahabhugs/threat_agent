@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "counter-uav-threat-agent"
+version = "0.1.0"
+description = "Independent shadow-mode threat assessment agent"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.optional-dependencies]
+acceptance = ["httpx2>=2.0.0,<3", "httpx>=0.27,<0.29"]
+api = ["fastapi>=0.104,<1", "uvicorn>=0.24,<1"]
+kafka = ["aiokafka>=0.10,<1"]
+llama = ["llama-cpp-python>=0.2.90,<1"]
+full = [
+  "fastapi>=0.104,<1",
+  "uvicorn>=0.24,<1",
+  "aiokafka>=0.10,<1",
+  "llama-cpp-python>=0.2.90,<1",
+]
+
+[tool.setuptools]
+packages = ["threat_agent", "datasets"]

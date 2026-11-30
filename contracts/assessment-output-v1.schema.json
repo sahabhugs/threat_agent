@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:counter-uav:agent:assessment-output:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "message_id", "agent", "source"],
+  "properties": {
+    "schema_version": {"const": "agent-threat-v1"},
+    "message_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "agent": {
+      "type": "object",
+      "required": ["status", "target_id", "human_review_required"],
+      "properties": {
+        "status": {"enum": ["ASSESSED", "INSUFFICIENT_DATA", "REQUIRES_REVIEW", "FAILED"]},
+        "target_id": {"type": "string"},
+        "human_review_required": {"const": true},
+        "level": {"type": "integer", "minimum": 5, "maximum": 1, "description": "5正常，4轻微威胁，3中等威胁，2严重威胁，1超严重威胁"},
+        "level_convention": {"const": "java-threat-level-v1"},
+        "risk_score": {"type": "number", "minimum": 0, "maximum": 100},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "temporal_evidence": {
+          "type": "object",
+          "required": ["policy", "identity_basis", "stations", "sample_count", "duplicate_event_count", "conflicting_timestamps", "sampling_status", "arrival_status", "late_by_ms", "source_independence"],
+          "properties": {
+            "policy": {
+              "type": "object",
+              "required": ["history_window_ms", "history_limit", "max_gap_ms", "allowed_lateness_ms", "identity_scope"],
+              "properties": {
+                "history_window_ms": {"type": "integer", "minimum": 1000, "maximum": 86400000},
+                "history_limit": {"type": "integer", "minimum": 2, "maximum": 1000},
+                "max_gap_ms": {"type": "integer", "minimum": 1},
+                "allowed_lateness_ms": {"type": "integer", "minimum": 0},
+                "identity_scope": {"enum": ["station_target", "target_id"]}
+              }
+            },
+            "identity_basis": {"enum": ["reportingStation+target_id", "exact_target_id"]},
+            "stations": {"type": "array", "items": {"type": "string"}},
+            "sample_count": {"type": "integer", "minimum": 0},
+            "duplicate_event_count": {"type": "integer", "minimum": 0},
+            "conflicting_timestamps": {"type": "array", "items": {"type": "integer"}},
+            "sampling_status": {"enum": ["COMPLETE", "GAPPED", "INSUFFICIENT_SAMPLES", "CONFLICTING_EVIDENCE"]},
+            "arrival_status": {"enum": ["ON_TIME", "OUT_OF_ORDER", "LATE"]},
+            "late_by_ms": {"type": "integer", "minimum": 0},
+            "source_independence": {"const": "NOT_ESTABLISHED"}
+          }
+        },
+        "type_evidence": {
+          "type": "object",
+          "required": ["status", "reason_code", "observations", "raw_code_disagreement", "normalized_types", "distinct_source_count", "source_independence", "confidence_semantics", "taxonomy"],
+          "properties": {
+            "status": {"enum": ["CONSISTENT", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE", "UNVERIFIABLE"]},
+            "reason_code": {"type": "string"},
+            "observations": {"type": "array"},
+            "raw_code_disagreement": {"type": "boolean"},
+            "normalized_types": {"type": "array", "items": {"type": "string"}},
+            "distinct_source_count": {"type": "integer", "minimum": 0},
+            "source_independence": {"const": "NOT_ESTABLISHED"},
+            "confidence_semantics": {"const": "SOURCE_REPORTED_UNCALIBRATED"},
+            "taxonomy": {
+              "type": ["object", "null"],
+              "properties": {
+                "version": {"type": "string"},
+                "source": {"type": "string"},
+                "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+              }
+            }
+          }
+        },
+        "key_factors": {"type": "array"},
+        "reasoning": {"type": "string"},
+        "explanation_verification": {
+          "type": "object",
+          "required": ["status", "scope", "version", "evidence_sha256", "profiles_sha256", "checks", "evidence_checks"],
+          "properties": {
+            "status": {"enum": ["SUPPORTED", "REQUIRES_REVIEW"]},
+            "scope": {"const": "input_evidence_consistency"},
+            "version": {"const": "controlled-claims-v1"},
+            "evidence_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "profiles_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "evidence_checks": {
+              "type": "array",
+              "items": {
+                "type": "object", "required": ["status", "reason_code", "refs"],
+                "properties": {
+                  "status": {"enum": ["CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"]},
+                  "reason_code": {"type": "string"},
+                  "refs": {"type": "array", "items": {"type": "string"}}
+                }
+              }
+            },
+            "checks": {
+              "type": "array", "minItems": 1, "maxItems": 10,
+              "items": {
+                "type": "object", "required": ["factor_index", "status", "reason_code"],
+                "properties": {
+                  "factor_index": {"type": "integer", "minimum": 0},
+                  "status": {"enum": ["SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE", "UNVERIFIABLE", "CONFLICTING_EVIDENCE", "SKIPPED"]},
+                  "reason_code": {"type": "string"},
+                  "skipped_refs": {"type": "array", "items": {"type": "string"}}
+                }
+              }
+            }
+          }
+        },
+        "conclusion_verification": {
+          "type": "object", "required": ["status", "reason_code"],
+          "properties": {
+            "status": {"const": "UNVERIFIABLE"},
+            "reason_code": {"const": "NO_VALIDATED_SCORING_POLICY"}
+          }
+        },
+        "model_explanation_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "auxiliary_review": {
+          "type": "object", "required": ["status", "authoritative"],
+          "properties": {
+            "status": {"enum": ["DISABLED", "SKIPPED", "SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE", "UNVERIFIABLE", "UNAVAILABLE", "INVALID_OUTPUT"]},
+            "authoritative": {"const": false},
+            "version": {"const": "auxiliary-text-review-v1"},
+            "model_id": {"type": "string"},
+            "request_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "response_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "findings": {
+              "type": "array", "maxItems": 10,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["location", "category", "evidence_refs"],
+                "properties": {
+                  "location": {"type": "string"},
+                  "category": {"enum": ["NUMERIC_CONTRADICTION", "UNSUPPORTED_INFERENCE", "MISSING_QUALIFICATION", "INTERNAL_CONTRADICTION"]},
+                  "evidence_refs": {"type": "array", "maxItems": 10, "items": {"type": "string"}}
+                }
+              }
+            }
+          }
+        },
+        "uncertainties": {"type": "array"},
+        "error_code": {"type": "string"}
+      }
+    },
+    "compatibility": {"type": ["object", "null"]},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topic", "partition", "offset", "timestamp"],
+      "properties": {
+        "topic": {"type": "string"},
+        "partition": {"type": "integer"},
+        "offset": {"type": "integer"},
+        "timestamp": {"type": "integer"}
+      }
+    }
+  }
+}

@@ -1,0 +1,102 @@
+"""Runtime assembly shared by the HTTP and Kafka entry points."""
+import logging
+import os
+import threading
+from pathlib import Path
+
+from .core import AssessmentService
+from .evidence import evidence_policy_from_env
+from .explanation_review import create_explanation_reviewer_from_env
+from .local_paths import local_path
+from .model import create_model_from_env
+from .pipeline import DurablePipeline
+from .sandbox import ERROR_TOPIC, INPUT_TOPICS, RESULT_TOPIC
+from .storage import SQLiteStore
+
+
+_RETENTION_MS = 24 * 60 * 60 * 1000
+_LOG = logging.getLogger(__name__)
+
+
+class Runtime:
+    def __init__(self, store, model, service, pipeline):
+        self.store = store
+        self.model = model
+        self.service = service
+        self.pipeline = pipeline
+        self._stop = threading.Event()
+        self._purge()
+        self._maintenance = threading.Thread(target=self._expire_records, daemon=True)
+        self._maintenance.start()
+
+    def _expire_records(self):
+        while not self._stop.wait(60):
+            try:
+                self._purge()
+            except Exception:
+                _LOG.error('Sandbox data cleanup failed')
+
+    def _purge(self):
+        if not self.pipeline.purge_expired():
+            _LOG.warning('Sandbox database WAL checkpoint was busy')
+
+    def close(self):
+        self._stop.set()
+        self._maintenance.join()
+        self.store.close()
+
+
+def _store_path(role):
+    env_name = 'AGENT_DEBUG_DB_PATH' if role == 'debug' else 'AGENT_DB_PATH'
+    value = os.environ.get(env_name)
+    if value:
+        path = local_path(value)
+    else:
+        local_app_data = os.environ.get('LOCALAPPDATA') if os.name == 'nt' else None
+        root = Path(local_app_data) if local_app_data else Path.home()
+        path = local_path(root / '.counteruav-agent-sandbox' / f'{role}.db')
+    if any(os.path.lexists(parent / '.git') for parent in path.parents):
+        raise ValueError(f'{env_name} must be outside a Git working tree')
+    for suffix in ('-wal', '-shm', '-journal'):
+        side_file = path.with_name(path.name + suffix)
+        if os.name == 'nt':
+            local_path(side_file)
+        elif side_file.is_symlink():
+            raise ValueError('SQLite side files may not be symbolic links')
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name != 'nt':
+        directory = path.parent.stat()
+        if directory.st_uid != os.getuid() or directory.st_mode & 0o077:
+            raise ValueError(f'{env_name} requires a private directory owned by the runtime user')
+    return path
+
+
+def _fixtures_only_from_env():
+    value = os.environ.get('AGENT_FIXTURES_ONLY', 'true').strip().lower()
+    if value in ('1', 'true', 'yes'):
+        return True
+    if value in ('0', 'false', 'no'):
+        return False
+    raise ValueError('AGENT_FIXTURES_ONLY must be true or false')
+
+
+def build_runtime(*, role='shadow', model=None):
+    fixtures_only = _fixtures_only_from_env()
+    store = SQLiteStore(_store_path(role), role=role, retention_ms=_RETENTION_MS)
+    try:
+        if model is None:
+            model = create_model_from_env()
+        service = AssessmentService(store, model,
+                                    explanation_reviewer=create_explanation_reviewer_from_env(),
+                                    evidence_policy=evidence_policy_from_env())
+        pipeline = DurablePipeline(
+            store, service,
+            result_topic='agent.debug.threat-results.v1' if role == 'debug' else RESULT_TOPIC,
+            error_topic='agent.debug.errors.v1' if role == 'debug' else ERROR_TOPIC,
+            input_topics=INPUT_TOPICS if role == 'shadow' else None,
+            fixtures_only=fixtures_only,
+        )
+        return Runtime(store, model, service, pipeline)
+    except Exception:
+        store.close()
+        raise

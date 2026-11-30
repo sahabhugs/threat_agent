@@ -1,0 +1,184 @@
+{
+  "majority_baseline": {
+    "accuracy": {
+      "test": 0.3,
+      "train": 0.3333333333333333,
+      "validation": 0.3
+    },
+    "label": 2
+  },
+  "model_acceptance": {
+    "eligible_for_deployment": false,
+    "reasons": [
+      "at least one threat level has fewer than 3 training samples",
+      "validation accuracy does not beat the training-majority baseline"
+    ]
+  },
+  "seed": 612,
+  "sources": {
+    "input_file": "fusion-6.1.2-randomized-messages.jsonl",
+    "input_sha256": "687046d48c1e8e6633429f07c4b902c37dff66151eed49547ebdb887aaf502aa",
+    "response_file": "fusion-6.1.2-randomized-response-examples.json",
+    "response_sha256": "301209a4dd1062184c412d9c5b6449b9acc318807e53c117b0610d9722df1d45"
+  },
+  "split_ratio": [
+    0.6,
+    0.2,
+    0.2
+  ],
+  "split_sizes": {
+    "test": 10,
+    "train": 30,
+    "validation": 10
+  },
+  "test": {
+    "accuracy": 0.0,
+    "confusion_matrix": {
+      "1": {
+        "1": 0,
+        "2": 1,
+        "3": 1,
+        "4": 0,
+        "5": 0
+      },
+      "2": {
+        "1": 3,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      },
+      "3": {
+        "1": 1,
+        "2": 1,
+        "3": 0,
+        "4": 1,
+        "5": 0
+      },
+      "4": {
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "4": 0,
+        "5": 0
+      },
+      "5": {
+        "1": 0,
+        "2": 1,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      }
+    },
+    "label_distribution": {
+      "1": 2,
+      "2": 3,
+      "3": 3,
+      "4": 1,
+      "5": 1
+    },
+    "macro_f1": 0.0,
+    "mean_absolute_error": 1.4,
+    "size": 10
+  },
+  "train": {
+    "accuracy": 0.9,
+    "confusion_matrix": {
+      "1": {
+        "1": 5,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      },
+      "2": {
+        "1": 1,
+        "2": 8,
+        "3": 1,
+        "4": 0,
+        "5": 0
+      },
+      "3": {
+        "1": 0,
+        "2": 0,
+        "3": 7,
+        "4": 1,
+        "5": 0
+      },
+      "4": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 6,
+        "5": 0
+      },
+      "5": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1
+      }
+    },
+    "label_distribution": {
+      "1": 5,
+      "2": 10,
+      "3": 8,
+      "4": 6,
+      "5": 1
+    },
+    "macro_f1": 0.9192113442113442,
+    "mean_absolute_error": 0.1,
+    "size": 30
+  },
+  "validation": {
+    "accuracy": 0.3,
+    "confusion_matrix": {
+      "1": {
+        "1": 1,
+        "2": 0,
+        "3": 1,
+        "4": 0,
+        "5": 0
+      },
+      "2": {
+        "1": 1,
+        "2": 2,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      },
+      "3": {
+        "1": 0,
+        "2": 2,
+        "3": 0,
+        "4": 1,
+        "5": 0
+      },
+      "4": {
+        "1": 0,
+        "2": 1,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      },
+      "5": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 1,
+        "5": 0
+      }
+    },
+    "label_distribution": {
+      "1": 2,
+      "2": 3,
+      "3": 3,
+      "4": 1,
+      "5": 1
+    },
+    "macro_f1": 0.2,
+    "mean_absolute_error": 0.9,
+    "size": 10
+  }
+}

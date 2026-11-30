@@ -1,0 +1,20 @@
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead
+Heartbeat failed for group agent.test.shadow.v1: coordinator (node 1) is either not started or not valid
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead
+Heartbeat failed for group agent.test.shadow.v1: coordinator (node 1) is either not started or not valid
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead
+Heartbeat failed for group agent.test.shadow.v1: coordinator (node 1) is either not started or not valid
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead
+Heartbeat failed for group agent.test.shadow.v1: coordinator (node 1) is either not started or not valid
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead
+Heartbeat failed for group agent.test.shadow.v1: coordinator (node 1) is either not started or not valid
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead
+Heartbeat failed for group agent.test.shadow.v1: coordinator (node 1) is either not started or not valid
+Marking the coordinator dead (node 1)for group agent.test.shadow.v1.
+Heartbeat session expired - marking coordinator dead

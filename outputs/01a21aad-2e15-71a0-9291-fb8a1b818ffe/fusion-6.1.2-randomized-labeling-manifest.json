@@ -1,0 +1,80 @@
+{
+  "input": {
+    "file": "fusion-6.1.2-randomized-messages.jsonl",
+    "sha256": "010875c363a3305286d4102e06b11fc98f7bdb4751d775a54277a694a3ff618c",
+    "count": 50
+  },
+  "example": {
+    "file": "../../../docs/接口示例/多源数据融合威胁评估响应示例.json",
+    "sha256": "64133c6b901fb839b1b29f699d84097bd6ba0c47061252d9e161e43f97101a77",
+    "purpose": "接口字段参考"
+  },
+  "sample_id_rule": "沿用已有工作表和预审的 sample_id。使用 fusionId 连接，50 条均对照预审嵌入的 fusion_message 逐字段确认相同。",
+  "record_hash_rule": "对 JSONL 原始行的 UTF-8 文本求 SHA-256，排除 BOM 和行终止符",
+  "evidence_ref_rule": "以 original.line 定位原始记录，路径采用 JSON Pointer。absent_refs 记录应无法解析的缺键路径。",
+  "workflow": {
+    "qa_basis": "仅用原始报文和接口示例做字段与证据质检",
+    "formal_review": "待授权专家审定，风险分数和等级为空",
+    "machine_prescreen": "质检按 fusionId 固化后，对照预审并关联已有 sample_id。仅补充标识映射，未修改盲查的 verdict、findings 或审定要求。"
+  },
+  "scope": "字段类型以接口示例为参照，基础数值范围、编码标记和明显差异用于质检。示例不定义必填性、分类码跨源语义、版本兼容性或评分规则。",
+  "wire_fields": {
+    "level": "threatAssessment[].level",
+    "risk_score": "threatAssessment[].score",
+    "assess_reasoning": "threatAssessment[].assess_reasoning",
+    "zero_score": "仅用于经批准口径明确给出的有效零分"
+  },
+  "acceptance_gate": [
+    "sample_id 与原始行、输入哈希匹配",
+    "授权专家签署，记录批准规范版本，核实等级编码、分数及说明",
+    "正式证据路径可解析且经确认支持结论",
+    "若两位专家有分歧，保留各自结论和理由并记录指定复核人的裁决"
+  ],
+  "outputs": {
+    "evidence_qa": {
+      "file": "fusion-6.1.2-randomized-evidence-qa.jsonl",
+      "sha256": "210ab21485a14b6fd8cff974752c1126e870af1e805c20fb238f4d9349038f1a",
+      "count": 50
+    },
+    "adjudication": {
+      "file": "fusion-6.1.2-randomized-adjudication.jsonl",
+      "sha256": "ccd654093ff44f6ce6c5769a0cf7d0ee803c42ba945e886c8fd17523f9414ca0",
+      "count": 50
+    },
+    "accepted": {
+      "file": "fusion-6.1.2-randomized-accepted-labels.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 0
+    },
+    "prescreen_comparison": {
+      "file": "fusion-6.1.2-randomized-prescreen-comparison.jsonl",
+      "sha256": "15501b4391fa724a194abc23e7cbd59722880bda03c4c2605b8e485240c8b29a",
+      "count": 50
+    }
+  },
+  "counts": {
+    "pending_evidence": 48,
+    "unreviewable_current": 2,
+    "example_differences": 12,
+    "conflict_candidates": 0,
+    "formally_reviewed": 0
+  },
+  "existing_prescreen": {
+    "file": "fusion-6.1.2-randomized-review-results.jsonl",
+    "sha256": "0c2eedc1df3084a632112ac0d4bb8a706db64b8fbd82c20ee1f70069c72d712d",
+    "count": 50,
+    "exact_inputs_matched": 50,
+    "machine_status_counts": {
+      "SUPPORTED": 42,
+      "INVALID_OUTPUT": 8
+    },
+    "existing_field_check_matches": 8,
+    "existing_field_check_only": 0
+  },
+  "finding_counts": {
+    "mixed_source_versions": 7,
+    "no_source_records": 2,
+    "missing_field": 10,
+    "invalid_format": 2
+  }
+}

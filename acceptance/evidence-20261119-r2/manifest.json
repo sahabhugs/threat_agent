@@ -1,0 +1,9 @@
+{
+  "utc": "2026-11-19T07:34:34.0690783Z",
+  "engine": "29.7.2 linux/amd64",
+  "agent_id": "sha256:4a83b7bf144942873e1468c5ff288cbbe30be203897997e73bb8b59f6a491e61",
+  "broker_id": "sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "sha256": "6A1A2EB6D15622BF3C96857206351BA97E1AF16C30D7A74EE38970E434E9407E",
+  "container_prefix": "fixture-accept-ce6f6dc8d7"
+}

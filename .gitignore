@@ -1,0 +1,9 @@
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+/offline-acceptance/
+/offline-acceptance.zip
+/offline-acceptance-v2*/
+/offline-acceptance-v2*.zip
+/.fixture-kit-*/

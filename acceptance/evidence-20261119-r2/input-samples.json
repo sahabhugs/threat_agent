@@ -1,0 +1,53 @@
+[
+  {
+    "topic": "agent.test.operations.v1",
+    "body": {
+      "action_status": [
+        {
+          "Status_1": 0,
+          "Status_2": 0,
+          "Status_3": 0,
+          "Status_4": 0,
+          "Status_5": 0,
+          "Status_6": 0,
+          "Status_7": 0,
+          "Status_8": 0
+        }
+      ],
+      "defense_center": [
+        {
+          "hight": 0.0,
+          "lat": 0.0,
+          "lon": 0.0
+        }
+      ],
+      "mode": 1,
+      "plan_id": "DEMO-PLAN",
+      "protected_zone": [
+        {
+          "radius_G": 2.0,
+          "radius_J": 1.0,
+          "radius_Y": 3.0
+        }
+      ],
+      "zone_id": 1
+    }
+  },
+  {
+    "topic": "agent.test.fusion.v1",
+    "body": {}
+  },
+  {
+    "topic": "agent.test.fusion.v1",
+    "body": {
+      "blacklisted": false,
+      "reportingStation": "DEMO-STATION",
+      "sourceOpticTargets": [],
+      "sourceRadarTargets": [],
+      "sourceRadioPhotoTargetEntitys": [],
+      "sourceRadioSignalEntitys": [],
+      "speed": 0.0,
+      "target_id": "DEMO-OBJECT"
+    }
+  }
+]

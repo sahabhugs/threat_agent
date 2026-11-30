@@ -1,0 +1,9 @@
+{
+  "utc": "2026-11-19T08:00:47.7772861Z",
+  "engine": "29.7.2 linux/amd64",
+  "agent_id": "sha256:237a357dd6d8ce4173815c39d7da7ce0d19452995b4f3c1140e6baeaf83640bd",
+  "broker_id": "sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed",
+  "model": "model.gguf",
+  "sha256": "6A1A2EB6D15622BF3C96857206351BA97E1AF16C30D7A74EE38970E434E9407E",
+  "container_prefix": "fixture-accept-a3f410142b"
+}

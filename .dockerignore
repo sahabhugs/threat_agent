@@ -1,0 +1,11 @@
+*.gguf
+offline-acceptance
+offline-acceptance.zip
+offline-acceptance-v2*
+.fixture-kit-*
+*.db
+*.db-wal
+*.db-shm
+__pycache__
+tests
+datasets/*.jsonl
