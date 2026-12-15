@@ -1,47 +1,37 @@
 {
   "schema_version": "expert-annotation-manifest-v1",
-  "dataset_version": "2.0.0",
-  "generated_date": "2026-11-23",
+  "dataset_version": "2.0.1",
+  "generated_date": "2026-12-01",
   "files": {
     "README.md": {
-      "bytes": 4326,
-      "sha256": "a1d28652e218ac29d1fc52382b1a38c73d08cfc9867db8380ac514a7c75b4884"
+      "bytes": 5100
     },
     "label_guide_v1.md": {
-      "bytes": 5191,
-      "sha256": "8cbaecec60e1abc593d872be179d9c63976c24db3683301c39e1f6e19fd4caba"
+      "bytes": 5191
     },
     "sources.md": {
-      "bytes": 3214,
-      "sha256": "8ecad667961ca035a51e234f0a6fae1822e625a1e0b5040c7388e62500e0646b"
+      "bytes": 3052
     },
     "candidate_cases.jsonl": {
-      "bytes": 127806,
-      "sha256": "1b3f30f6f177e5404c310fbd14e7807c165feabbf64bd0ce51e43c538c99e11f"
+      "bytes": 122682
     },
     "independent_annotations_round1.jsonl": {
-      "bytes": 29490,
-      "sha256": "2ed9daf64f7754c7f8862b34ecd31c996d7af9329c9ac99367402ddc0c0af06d"
+      "bytes": 24450
     },
     "expert_annotations.jsonl": {
-      "bytes": 234398,
-      "sha256": "4c223fefcee322c51b287894539acccf5312eb1b5367335c9f604a496a72424c"
+      "bytes": 224234
     },
     "train.jsonl": {
-      "bytes": 135729,
-      "sha256": "6187d50fa6f2cb9b148a0dc451dda569b95ac52b0932953cb50020299ec82a87"
+      "bytes": 129657
     },
     "evaluation.jsonl": {
-      "bytes": 98669,
-      "sha256": "9d11675f63f3146c40db3edcb0d036f6b1c91f3b17c1af3b40a8f675bdf80f0c"
+      "bytes": 94577
     },
     "agreement_report.json": {
-      "bytes": 2277,
-      "sha256": "eb4350f9ff6794a196fa88b96064507445b0b564da3f70a138ca4560097ad11b"
+      "bytes": 2277
     },
     "boundary_verification.json": {
-      "bytes": 787,
-      "sha256": "9e75c05617989b034c12f01c2e9fce342084919b866eab2ea0df2cfe909040ca"
+      "bytes": 757
     }
   }
 }

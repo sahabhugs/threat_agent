@@ -1,6 +1,8 @@
 """Local-only diagnostics and debug ingestion over the same durable workflow."""
 import itertools
+import logging
 import os
+import sqlite3
 import time
 import uuid
 
@@ -29,26 +31,29 @@ def create_app(pipeline, store, debug_enabled=False, debug_pipeline=None, debug_
     def live():
         return {'status': 'live'}
 
+    def not_ready(reason):
+        return JSONResponse(status_code=503, content={'status': 'not_ready', 'reason': reason})
+
     @app.get('/health/ready')
     def ready():
+        reason = 'STORAGE_NOT_READY'
         try:
             if not store.ping():
-                raise RuntimeError('storage is not ready')
-            if debug_enabled and not debug_store.ping():
-                raise RuntimeError('debug storage is not ready')
+                return not_ready(reason)
             counts = store.counts()
-            model = getattr(pipeline.service, 'model', None)
-            model_loaded = model is not None
-            if not model_loaded:
-                raise RuntimeError('model is not loaded')
-            if hasattr(model, 'ready') and not model.ready():
-                raise RuntimeError('model endpoint is not reachable')
-            return {'status': 'ready', 'storage': counts, 'model_loaded': True}
-        except Exception as exc:
-            return JSONResponse(
-                status_code=503,
-                content={'status': 'not_ready', 'reason': type(exc).__name__},
-            )
+            if debug_enabled:
+                reason = 'DEBUG_STORAGE_NOT_READY'
+                if not debug_store.ping():
+                    return not_ready(reason)
+        except sqlite3.Error:
+            logging.getLogger(__name__).exception('Readiness check failed: %s', reason)
+            return not_ready(reason)
+        model = pipeline.service.model
+        if model is None:
+            return not_ready('MODEL_NOT_LOADED')
+        if hasattr(model, 'ready') and not model.ready():
+            return not_ready('MODEL_NOT_READY')
+        return {'status': 'ready', 'storage': counts, 'model_loaded': True}
 
     if debug_enabled:
         def submit(kind, suffix, event_ms, payload):
@@ -103,4 +108,7 @@ def main():
 
 
 if __name__ == '__main__':
+    from .runtime import configure_runtime_logging
+
+    configure_runtime_logging()
     main()

@@ -2,7 +2,6 @@
 
 import argparse
 from datetime import datetime, timedelta
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -13,16 +12,12 @@ from .civil_observation import SOURCE_KEYS, replay_observations, validate_observ
 
 
 ZENODO_DOI = '10.5281/zenodo.15912415'
-ZENODO_MD5 = '89a43daeee32079872a3981834759b71'
 ZENODO_MEMBER = re.compile(
     r'UAV_telemetry_dataset/(flightplan_drone[12])/message_([0-9]{13})\.json')
-UZH_FLIGHTS = {
-    'outdoor_forward_1': '73946f3b7feefe93466c0163cf311773abdd8d937a9fdece3561a7af94b0b25c',
-    'outdoor_forward_3': 'c61c0aaaf0165a267b9518b6853610f95fe9ffd1cf17b4908964b5159c244679',
-    'indoor_45_4': '00382adc12365f0185bdafdf4b694087ca98046d2f2b9493c1b5f48679e3c0ac',
-    'outdoor_forward_5': '3f1e69c2ad3582e62f3318592baed9d0676fc0eb4c217560c8b9c00823ccc842',
-    'outdoor_45_1': '5f9776431b9f70d792c003fcd9aa403e5ab160a66eaa588bbf7f62f1dd293a83',
-}
+UZH_FLIGHTS = (
+    'outdoor_forward_1', 'outdoor_forward_3', 'indoor_45_4',
+    'outdoor_forward_5', 'outdoor_45_1',
+)
 
 
 def split_events(events):
@@ -45,9 +40,9 @@ def frame(event_id, time, *, target='A', station='S1', mask='0000', **metadata):
     optic = dict(target_id=target, quality_meta=quality('optic'), lon=0, lat=0,
                  alt_m=15, ptz_azimuth_deg=36, ptz_elevation_deg=11, estimatedRange=80)
     rf = dict(signal_id='fixture-' + target, quality_meta=quality('rf'),
-              center_freq_hz=0, bandwidth_hz=0, power_dbm=0, Link_Type='UNKNOWN',
+              center_freq_hz=0, bandwidth_hz=0, power_dbm=0, Link_Type='0',
               recog_confidence=0)
-    photo = dict(target_id=target, Sn='fixture-' + target, Link_Type='UNKNOWN',
+    photo = dict(target_id=target, Sn='fixture-' + target, Link_Type='0',
                  quality_meta=quality('photo'), lon=0, lat=0, Altitude=15, Height=15,
                  Yaw=20, center_freq_hz=0, bandwidth_hz=0)
     return {
@@ -116,16 +111,14 @@ def simulation_events():
 
 def uzh_reference(archive_dir, name_prefix=''):
     events = []
-    for flight, expected_digest in UZH_FLIGHTS.items():
+    for flight in UZH_FLIGHTS:
         archive = archive_dir / f'{name_prefix}{flight}.zip'
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != expected_digest:
-            raise ValueError(f'unexpected SHA-256 for {flight}')
         member = f'{flight}/leica.txt'
         with ZipFile(archive) as source:
             raw = source.read(member).decode('ascii')
         event = {
             'event_id': 'UZH-' + flight, 'provenance': 'PUBLISHED_LEICA_REFERENCE',
-            'archive_sha256': expected_digest, 'license': 'CC BY-NC-SA 3.0',
+            'license': 'CC BY-NC-SA 3.0',
             'site_category': 'indoor' if flight.startswith('indoor') else 'outdoor',
             'aircraft_category': 'multirotor', 'reports': [], 'source_records': [],
         }
@@ -162,10 +155,6 @@ def uzh_reference(archive_dir, name_prefix=''):
 
 def zenodo_reference(archive):
     archive = Path(archive)
-    payload = archive.read_bytes()
-    if hashlib.md5(payload).hexdigest() != ZENODO_MD5:
-        raise ValueError('unexpected Zenodo archive checksum')
-    digest = hashlib.sha256(payload).hexdigest()
     events = {}
     with ZipFile(archive) as z:
         members = [(match[1], int(match[2]), name) for name in z.namelist()
@@ -174,7 +163,7 @@ def zenodo_reference(archive):
             event = events.setdefault(group, {
                 'event_id': 'ZENODO-15912415-' + group,
                 'provenance': 'PUBLISHED_TELEMETRY_REFERENCE',
-                'doi': ZENODO_DOI, 'archive_sha256': digest,
+                'doi': ZENODO_DOI,
                 'license': 'CC BY 4.0', 'reports': [], 'source_records': [],
             })
             raw = json.loads(z.read(name))

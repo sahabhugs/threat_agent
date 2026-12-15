@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Independent human Gold sample v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "adjudication",
+    "adjudication_status",
+    "annotation_guideline_version",
+    "annotations",
+    "gold",
+    "input_snapshot",
+    "sample_id",
+    "schema_version",
+    "scoring_standard",
+    "source_kind",
+    "split",
+    "trajectory_group_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "gold-sample-v1"
+    },
+    "sample_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "trajectory_group_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "annotation_guideline_version": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "split": {
+      "enum": [
+        "train",
+        "calibration",
+        "benchmark"
+      ]
+    },
+    "source_kind": {
+      "enum": [
+        "REAL_OBSERVATION",
+        "CONTROLLED_SIMULATION"
+      ]
+    },
+    "input_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fusion",
+        "operation",
+        "history"
+      ],
+      "properties": {
+        "fusion": {
+          "type": "object"
+        },
+        "operation": {
+          "type": "object"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "scoring_standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "standard_id",
+        "version"
+      ],
+      "properties": {
+        "standard_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "annotations": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "annotator_id",
+          "contributor_type",
+          "annotated_at",
+          "decision"
+        ],
+        "properties": {
+          "annotator_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "contributor_type": {
+            "const": "HUMAN"
+          },
+          "annotated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "evidence_refs",
+              "label_status",
+              "level",
+              "review_required",
+              "risk_score",
+              "uncertainties"
+            ],
+            "properties": {
+              "label_status": {
+                "enum": [
+                  "LABELED",
+                  "REQUIRES_REVIEW",
+                  "SKIP_WHITELIST"
+                ]
+              },
+              "level": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 5
+              },
+              "risk_score": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100
+              },
+              "review_required": {
+                "type": "boolean"
+              },
+              "evidence_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "uncertainties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "adjudication_status": {
+      "enum": [
+        "PENDING",
+        "ADJUDICATED"
+      ]
+    },
+    "adjudication": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "adjudicator_id",
+            "contributor_type",
+            "decided_at",
+            "reason"
+          ],
+          "properties": {
+            "adjudicator_id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "contributor_type": {
+              "const": "HUMAN"
+            },
+            "decided_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        }
+      ]
+    },
+    "gold": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "evidence_refs",
+            "label_status",
+            "level",
+            "review_required",
+            "risk_score",
+            "uncertainties"
+          ],
+          "properties": {
+            "label_status": {
+              "enum": [
+                "LABELED",
+                "REQUIRES_REVIEW",
+                "SKIP_WHITELIST"
+              ]
+            },
+            "level": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 5
+            },
+            "risk_score": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "review_required": {
+              "type": "boolean"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            },
+            "uncertainties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

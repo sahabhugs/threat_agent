@@ -1,0 +1,12 @@
+**
+!pyproject.toml
+!.env.example
+!threat_agent/
+!threat_agent/**
+!datasets/
+!datasets/**
+!contracts/
+!contracts/**
+!docs/
+!docs/scoring_standards/
+!docs/scoring_standards/**

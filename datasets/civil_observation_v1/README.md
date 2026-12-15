@@ -19,8 +19,8 @@
 
 ## 实测来源与字段
 
-- [University of Zurich FPV Drone Racing Dataset](https://fpv.ifi.uzh.ch/datasets/)，Delmerico 等，ICRA 2019，[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。本目录的两个 `uzh_reference_*.jsonl` 是保留相同许可的非商业实测摘编，共412帧（开发侧296帧，留出侧116帧）。文件中记录原 ZIP 的 SHA-256、归档成员和原始行号。源数据为 Leica 棱镜局部坐标（米）；保留有效状态的非零测量，每个序列首次有效测量作为相对时间零点，之后按至少间隔1秒保留下一条，可能包含起飞前后静止记录。局部 Z 没有映射到融合报文高度；未把 Leica 观测改写成系统雷达、光电或无线电来源。
-- [Díez Tomillo、Sáez Pérez、Salva-Garcia：UAV Telemetry Dataset with Waypoint Navigation](https://doi.org/10.5281/zenodo.15912415)，2025，**CC BY 4.0**。校验原归档 MD5，保留 SHA-256 和成员名。经纬度来自原遥测，事件时间来自成员文件名，不是经验证的传感器时钟。公开记录未标定机型和高度基准。原始云台俯仰、偏航与机身航向仅保留为来源记录，未映射成站点观测方位角和俯仰角。距离、飞行速度和图传、遥控状态没有从缺失字段推断。
+- [University of Zurich FPV Drone Racing Dataset](https://fpv.ifi.uzh.ch/datasets/)，Delmerico 等，ICRA 2019，[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。本目录的两个 `uzh_reference_*.jsonl` 是保留相同许可的非商业实测摘编，共412帧（开发侧296帧，留出侧116帧）。文件中记录原 ZIP 的归档成员和原始行号。源数据为 Leica 棱镜局部坐标（米）；保留有效状态的非零测量，每个序列首次有效测量作为相对时间零点，之后按至少间隔1秒保留下一条，可能包含起飞前后静止记录。局部 Z 没有映射到融合报文高度；未把 Leica 观测改写成系统雷达、光电或无线电来源。
+- [Díez Tomillo、Sáez Pérez、Salva-Garcia：UAV Telemetry Dataset with Waypoint Navigation](https://doi.org/10.5281/zenodo.15912415)，2025，**CC BY 4.0**。保留原归档成员名。经纬度来自原遥测，事件时间来自成员文件名，不是经验证的传感器时钟。公开记录未标定机型和高度基准。原始云台俯仰、偏航与机身航向仅保留为来源记录，未映射成站点观测方位角和俯仰角。距离、飞行速度和图传、遥控状态没有从缺失字段推断。
 
 公开实测增加了室内、室外和多旋翼飞行记录，但没有经过验证的固定翼、多站并发实测或四路融合实测。仿真覆盖这些接口组合中的信源缺失和并发轨迹隔离；它不构成真实覆盖或概率校准。公开遥测的四路空数组是格式兼容占位，本身不代表当时四台传感器都没有观测。
 

@@ -46,7 +46,8 @@ class ExplanationIntegrationTest(unittest.TestCase):
 
         result = self.assess(fusion=fusion, factors=factors)
 
-        self.assertEqual(result['status'], 'ASSESSED')
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
         self.assertIs(result['human_review_required'], True)
         self.assertEqual([f['refs'] for f in result['key_factors']], [['/fusion/speed']])
         checks = result['explanation_verification']['checks']
@@ -100,13 +101,15 @@ class ExplanationIntegrationTest(unittest.TestCase):
 
     def test_supported_numeric_claim_does_not_publish_free_text(self):
         result = self.assess({'kind': 'numeric_equals', 'value': FUSION['speed']})
-        self.assertEqual(result['status'], 'ASSESSED')
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
         self.assertEqual(result['explanation_verification']['status'], 'SUPPORTED')
         self.assertEqual(result['conclusion_verification']['status'], 'UNVERIFIABLE')
         self.assertNotIn('未经核验的整体结论', str(result))
         self.assertNotIn('不应直接展示的自由文本', str(result))
         self.assertNotIn('未经核验的补充判断', str(result))
-        text = result['compatibility']['threatAssessment'][0]['assess_reasoning']
+        self.assertIsNone(result['compatibility'])
+        text = result['reasoning']
         self.assertIn(str(FUSION['speed']), text)
 
     def test_model_cannot_supply_its_own_high_threshold(self):
@@ -153,7 +156,8 @@ class ExplanationIntegrationTest(unittest.TestCase):
     def test_unit_in_free_text_cannot_override_the_verified_unit(self):
         result = self.assess({'kind': 'numeric_equals', 'value': FUSION['speed']},
                              statement='速度为999 km/h', reasoning='单位为km/h')
-        self.assertEqual(result['status'], 'ASSESSED')
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
         self.assertNotIn('km/h', result['reasoning'])
         self.assertIn('m/s', result['reasoning'])
 
@@ -166,7 +170,8 @@ class ExplanationIntegrationTest(unittest.TestCase):
         old['timestamp'] -= 1000
         old['speed'] += 1
         result = self.assess({'kind': 'numeric_equals', 'value': FUSION['speed']}, history=[old])
-        self.assertEqual(result['status'], 'ASSESSED')
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
 
     def test_missing_kinematics_is_disclosed_in_the_official_explanation(self):
         fusion = copy.deepcopy(FUSION)

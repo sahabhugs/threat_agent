@@ -14,7 +14,7 @@ GROUP_ID = 'agent.test.shadow.v1'
 
 _FIXTURES = {
     'operation': {
-        'plan_id': 'DEMO-PLAN', 'zone_id': 1, 'mode': 1,
+        'plan_id': 'DEMO-PLAN', 'zone_id': 1, 'mode': 1, 'work_mode': 0,
         'defense_center': [{'lat': 0.0, 'lon': 0.0, 'hight': 0.0}],
         'protected_zone': [{'radius_Y': 3.0, 'radius_G': 2.0, 'radius_J': 1.0}],
         'action_status': [{f'Status_{i}': 0 for i in range(1, 9)}],

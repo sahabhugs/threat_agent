@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,36 @@ from test_workflow import FUSION, OPERATION, FixedModel
 
 @unittest.skipUnless(importlib.util.find_spec('fastapi'), 'FastAPI is an optional runtime dependency')
 class ApiTest(unittest.TestCase):
+    def test_ready_distinguishes_failed_checks_and_keeps_details_in_logs(self):
+        from fastapi.testclient import TestClient
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as folder:
+            store, debug_store, client = self.make_client(folder, True)
+            try:
+                for db, code in [(store, 'STORAGE_NOT_READY'), (debug_store, 'DEBUG_STORAGE_NOT_READY')]:
+                    with self.subTest(code=code), patch.object(db, 'ping', return_value=False):
+                        response = client.get('/health/ready')
+                        self.assertEqual(response.status_code, 503)
+                        self.assertEqual(response.json(), {'status': 'not_ready', 'reason': code})
+                with self.subTest('sqlite'), patch.object(store, 'counts', side_effect=sqlite3.OperationalError('private.db')):
+                    with self.assertLogs('threat_agent.api', level='ERROR') as logs:
+                        response = client.get('/health/ready')
+                    self.assertEqual(response.status_code, 503)
+                    self.assertEqual(response.json()['reason'], 'STORAGE_NOT_READY')
+                    self.assertNotIn('private.db', response.text)
+                    self.assertIn('private.db', ''.join(logs.output))
+                for model, code in [(None, 'MODEL_NOT_LOADED'), (SimpleNamespace(ready=lambda: False), 'MODEL_NOT_READY')]:
+                    pipeline = SimpleNamespace(service=SimpleNamespace(model=model))
+                    with self.subTest(code=code), TestClient(create_app(pipeline, store)) as probe:
+                        response = probe.get('/health/ready')
+                        self.assertEqual(response.status_code, 503)
+                        self.assertEqual(response.json()['reason'], code)
+            finally:
+                client.close()
+                store.close()
+                debug_store.close()
+
     def make_client(self, folder, debug):
         from fastapi.testclient import TestClient
         store = SQLiteStore(Path(folder) / 'agent.db')
@@ -53,7 +84,7 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(operation.status_code, 200)
                 result = client.post('/debug/v1/assess', json=FUSION)
                 self.assertEqual(result.status_code, 200)
-                self.assertEqual(result.json()['result']['status'], 'ASSESSED')
+                self.assertEqual(result.json()['result']['status'], 'REQUIRES_REVIEW')
                 self.assertIs(result.json()['result'].get('human_review_required'), True)
                 self.assertEqual(len(debug_store.pending_outbox()), 1)
                 envelope = json.loads(debug_store.pending_outbox()[0]['body'])

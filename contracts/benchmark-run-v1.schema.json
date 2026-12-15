@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent benchmark run identity v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "model_id",
+    "scoring_standard",
+    "confidence_event"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "model_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "scoring_standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "standard_id",
+        "version"
+      ],
+      "properties": {
+        "standard_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "confidence_event": {
+      "enum": [
+        null,
+        "level_exact_match"
+      ]
+    },
+    "assessment_standard_mode": {
+      "enum": [
+        "APPLIED",
+        "REFERENCE_ONLY"
+      ],
+      "default": "APPLIED"
+    },
+    "assessment_history_mode": {
+      "enum": [
+        "SNAPSHOT_HISTORY",
+        "CURRENT_FRAME_ONLY"
+      ],
+      "default": "SNAPSHOT_HISTORY"
+    }
+  }
+}

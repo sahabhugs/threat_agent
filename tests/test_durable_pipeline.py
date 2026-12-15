@@ -3,6 +3,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,13 +12,54 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from threat_agent.core import AssessmentService
 from threat_agent.pipeline import DurablePipeline
-from threat_agent.runtime import build_runtime
+from threat_agent.runtime import Runtime, build_runtime
+from threat_agent.routing import KafkaRouting
 from threat_agent.sandbox import fixture_document
 from threat_agent.storage import SQLiteStore
 from test_workflow import FUSION, OPERATION, FixedModel
 
 
 class DurablePipelineTest(unittest.TestCase):
+    def test_legacy_case_hash_column_is_removed_without_losing_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'agent.db'
+            SQLiteStore(path).close()
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute('ALTER TABLE confirmed_cases ADD COLUMN scoring_standard_sha256 TEXT')
+                db.execute(
+                    'INSERT INTO confirmed_cases(case_id, body, embedding, stored_ms, '
+                    'scoring_standard_sha256) VALUES (?, ?, ?, ?, ?)',
+                    ('case-1', '{}', '[]', 1000, 'old-digest'),
+                )
+            store = SQLiteStore(path)
+            try:
+                columns = [row['name'] for row in store.db.execute('PRAGMA table_info(confirmed_cases)')]
+                self.assertNotIn('scoring_standard_sha256', columns)
+                self.assertEqual(store.db.execute('SELECT body FROM confirmed_cases WHERE case_id = ?',
+                                                  ('case-1',)).fetchone()['body'], '{}')
+            finally:
+                store.close()
+
+    def test_runtime_uses_explicit_business_routing(self):
+        routing = KafkaRouting(
+            publish_mode='business', bootstrap_servers='kafka01:9092',
+            input_topics={'fusion': 'MultiSrcFusData', 'operation': 'OperationalElements'},
+            result_topic='threatResult', error_topic='agent.threat.errors.v1',
+            group_id='counteruav-agent-threat-v1', allowed_hosts=frozenset({'kafka01'}),
+        )
+        with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', {
+            'AGENT_DB_PATH': str(Path(folder) / 'agent.db'),
+            'AGENT_FIXTURES_ONLY': 'false',
+        }, clear=True):
+            runtime = build_runtime(model=FixedModel(), routing=routing)
+            try:
+                self.assertEqual(runtime.pipeline.publish_mode, 'business')
+                self.assertEqual(runtime.pipeline.result_topic, 'threatResult')
+                self.assertEqual(runtime.pipeline.error_topic, 'agent.threat.errors.v1')
+                self.assertEqual(runtime.pipeline.input_topics, routing.input_topics)
+            finally:
+                runtime.close()
+
     def test_runtime_keeps_fixture_boundary_enabled_by_default(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', {
             'AGENT_DB_PATH': str(Path(folder) / 'agent.db'),
@@ -80,6 +122,27 @@ class DurablePipelineTest(unittest.TestCase):
             self.assertEqual(snapshot['protected_zone'][0]['radius_G'], 2000.0)
             store.close()
 
+    def test_legacy_operation_snapshot_accepts_partial_update(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store, pipeline = self.make_pipeline(folder)
+            try:
+                legacy_operation = dict(OPERATION)
+                legacy_operation.pop('work_mode')
+                store.add_operation(legacy_operation, 1000)
+
+                result = pipeline.handle_json(
+                    'operation', 'OperationalElements', 0, 2, 1100,
+                    json.dumps({'plan_id': OPERATION['plan_id'],
+                                'protected_zone': [{'radius_J': 900.0}]}).encode(),
+                )
+
+                self.assertEqual(result['state'], 'DONE')
+                snapshot = store.operation_at(1200)
+                self.assertEqual(snapshot['work_mode'], 0)
+                self.assertEqual(snapshot['protected_zone'][0]['radius_J'], 900.0)
+            finally:
+                store.close()
+
     def test_fusion_waits_then_reprocesses_when_operation_arrives(self):
         with tempfile.TemporaryDirectory() as folder:
             store, pipeline = self.make_pipeline(folder)
@@ -93,6 +156,33 @@ class DurablePipelineTest(unittest.TestCase):
             self.assertEqual(len(store.pending_outbox()), 1)
             store.close()
 
+    def test_queue_metrics_report_wait_age_and_outbox_depth(self):
+        store = SQLiteStore(':memory:')
+        self.addCleanup(store.close)
+        model = FixedModel()
+        service = AssessmentService(store, model)
+        pipeline = DurablePipeline(store, service)
+        payload = json.dumps(FUSION).encode()
+        with patch('threat_agent.storage.time.time', return_value=10):
+            pipeline.handle_json('fusion', 'MultiSrcFusData', 1, 9, FUSION['timestamp'], payload)
+        with patch('threat_agent.storage.time.time', return_value=12):
+            pipeline.handle_json('fusion', 'MultiSrcFusData', 1, 10, FUSION['timestamp'], payload)
+        with patch('threat_agent.storage.time.time', return_value=15):
+            runtime = Runtime(store, model, service, pipeline)
+            self.addCleanup(runtime.close)
+            self.assertEqual(store.counts(), {
+                'waiting_inbox': 2, 'oldest_waiting_inbox_age_ms': 5000,
+                'pending_outbox': 0,
+            })
+            pipeline.handle_json('operation', 'OperationalElements', 0, 1,
+                                 FUSION['timestamp'] - 1000, json.dumps(OPERATION).encode())
+            self.assertEqual(store.counts(), {
+                'waiting_inbox': 0, 'oldest_waiting_inbox_age_ms': 0, 'pending_outbox': 2,
+            })
+            for item in store.pending_outbox():
+                store.mark_outbox_published(item['output_id'])
+            self.assertEqual(store.counts()['pending_outbox'], 0)
+
     def test_duplicate_coordinate_has_one_outbox_result(self):
         with tempfile.TemporaryDirectory() as folder:
             store, pipeline = self.make_pipeline(folder)
@@ -103,6 +193,35 @@ class DurablePipelineTest(unittest.TestCase):
             pipeline.handle_json('fusion', 'MultiSrcFusData', 1, 9, FUSION['timestamp'], payload)
             self.assertEqual(len(store.pending_outbox()), 1)
             store.close()
+
+    def test_business_results_replace_previous_report_for_same_target(self):
+        store = SQLiteStore(':memory:')
+        self.addCleanup(store.close)
+        service = SimpleNamespace(assess=lambda *args, **kwargs: {
+            'status': 'ASSESSED', 'level': 3, 'risk_score': 52,
+            'reasoning': '目标接近防护区',
+        })
+        pipeline = DurablePipeline(store, service, publish_mode='business')
+        first = dict(FUSION, fusionId='first')
+        second = dict(FUSION, fusionId='second')
+        for offset, fusion in ((1, first), (2, second)):
+            outcome = pipeline.handle_json('fusion', 'MultiSrcFusData', 0, offset,
+                                           FUSION['timestamp'], json.dumps(fusion).encode())
+            self.assertEqual(outcome['state'], 'DONE')
+        rows = store.pending_outbox()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(json.loads(rows[0]['body'])['fusionId'], 'second')
+        self.assertEqual(rows[0]['source_offset'], 2)
+        store.mark_outbox_published(rows[0]['output_id'])
+        third = dict(FUSION, fusionId='third')
+        pipeline.handle_json('fusion', 'MultiSrcFusData', 0, 3,
+                             FUSION['timestamp'], json.dumps(third).encode())
+        self.assertEqual(store.db.execute('SELECT count(*) FROM outbox').fetchone()[0], 1)
+        self.assertEqual(json.loads(store.pending_outbox()[0]['body'])['fusionId'], 'third')
+        another = dict(FUSION, target_id='another-target', fusionId='other')
+        pipeline.handle_json('fusion', 'MultiSrcFusData', 0, 4,
+                             FUSION['timestamp'], json.dumps(another).encode())
+        self.assertEqual(store.db.execute('SELECT count(*) FROM outbox').fetchone()[0], 2)
 
     def test_bad_message_isolated_and_error_published(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -170,7 +289,7 @@ class DurablePipelineTest(unittest.TestCase):
                 'fusion', 'MultiSrcFusData', 2, 7, FUSION['timestamp'],
                 json.dumps(fusion).encode(),
             )
-            self.assertEqual(outcome['result']['status'], 'ASSESSED')
+            self.assertEqual(outcome['result']['status'], 'REQUIRES_REVIEW')
             self.assertEqual(outcome['result']['fusion_id'], 'kafka:MultiSrcFusData:2:7')
             self.assertEqual(outcome['result']['ingestion_defaults'],
                              ['timestamp_from_record', 'fusion_id_from_record'])
@@ -284,7 +403,7 @@ class DurablePipelineTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build_runtime()
 
-    def test_runtime_expires_raw_and_derived_records_by_local_retention_clock(self):
+    def test_runtime_keeps_records_after_one_day_and_restart(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'agent.db'
             start = 1_000_000
@@ -312,20 +431,21 @@ class DurablePipelineTest(unittest.TestCase):
                         timestamp + 1000, json.dumps(operation).encode(),
                     )
                     clock.return_value = start + 25 * 3600
-                    # Reads enforce expiry even before maintenance gets its turn.
-                    self.assertEqual(runtime.store.pending_outbox(), [])
-                    self.assertEqual(runtime.store.recent(dict(fusion, timestamp=timestamp)), [])
-                    self.assertIsNone(runtime.store.operation_at(timestamp))
+                    # Records remain available after the former retention window.
+                    self.assertEqual(len(runtime.store.pending_outbox()), 1)
+                    self.assertEqual(len(runtime.store.recent(dict(fusion, timestamp=timestamp))), 1)
+                    self.assertIsNotNone(runtime.store.operation_at(timestamp))
                 finally:
                     runtime.close()
                 reopened = build_runtime()
                 try:
-                    self.assertIsNone(reopened.store.operation_at(timestamp))
-                    self.assertEqual(reopened.store.recent(dict(fusion, timestamp=timestamp)), [])
-                    self.assertIsNone(reopened.store.inbox_state('agent.test.fusion.v1', 0, 1))
+                    self.assertIsNotNone(reopened.store.operation_at(timestamp))
+                    self.assertEqual(len(reopened.store.recent(dict(fusion, timestamp=timestamp))), 1)
+                    self.assertEqual(reopened.store.inbox_state(
+                        'agent.test.fusion.v1', 0, 1), 'DONE')
                     self.assertEqual(reopened.store.inbox_state('agent.test.operations.v1', 0, 2),
                                      'DONE')
-                    self.assertEqual(reopened.store.pending_outbox(), [])
+                    self.assertEqual(len(reopened.store.pending_outbox()), 1)
                 finally:
                     reopened.close()
 

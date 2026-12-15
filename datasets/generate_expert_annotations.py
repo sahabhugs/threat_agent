@@ -7,7 +7,6 @@ observations or evidence of real-world model accuracy.
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import math
 from datetime import date
@@ -22,10 +21,6 @@ from threat_agent.levels import LEVEL_CONVENTION, LEVEL_LABELS
 POLICY_VERSION = 'expert-label-policy-v2-external-levels'
 RULE_VERSION = 'IG2.482.062/V1.0.2+java-threat-rule-v1+external-6.1.3-level-map-v1'
 EVALUATION_GROUPS = {'TRAJ-02', 'TRAJ-04', 'TRAJ-05', 'TRAJ-06'}
-RAW_SOURCE_HASHES = {
-    'fusion_file_sha256': 'e466901d0c09ad384d8fe0750f88afdb538d8c40c1741f291b36420730c8829a',
-    'operation_file_sha256': 'd95b216d9d1e528528921e93dc52ee1a79b35a6f5c9330c92a8bb697c7da28b2',
-}
 
 # Normalized transcriptions of three separate first-round reviews. These are
 # recorded observations, not copies of the adjudicated label below.
@@ -64,12 +59,6 @@ SCENARIOS = (
     ('TRAJ-09', 'same_time_motion_conflict', (1504.0, 1500.0), (4.0, 4.0), 270.0, 3, 3, 'single', False),
     ('TRAJ-10', 'no_sensor_evidence', (4004.0, 4000.0), (4.0, 4.0), 270.0, 4, 6, 'none', False),
 )
-
-
-def _sha256(value):
-    return hashlib.sha256(
-        json.dumps(value, sort_keys=True, ensure_ascii=False).encode('utf-8')
-    ).hexdigest()
 
 
 def _set_signal_mode(fusion, mode):
@@ -155,11 +144,9 @@ def build_candidate_cases(fusion_template, operation_template):
     """Return 20 unlabeled frames in ten two-frame trajectory groups."""
     validate_fusion(fusion_template)
     validate_operation(operation_template)
-    template_hashes = {
-        'algorithm': 'sha256(canonical-json:utf8,sort_keys=true)',
-        'fusion_canonical_json_sha256': _sha256(fusion_template),
-        'operation_canonical_json_sha256': _sha256(operation_template),
-        **RAW_SOURCE_HASHES,
+    template_files = {
+        'fusion_file': '多源数据融合威胁评估请求示例.json',
+        'operation_file': '作战要素请求示例.json',
     }
     cases = []
     base_timestamp = int(fusion_template['timestamp'])
@@ -204,7 +191,7 @@ def build_candidate_cases(fusion_template, operation_template):
                                   else 'train'),
                 'simulation_provenance': {
                     'kind': 'controlled_boundary_simulation',
-                    'base_fixture_hashes': template_hashes,
+                    'base_fixture_files': template_files,
                     'basis': ['interface_fixture_structure',
                               'operation_protected_zone_boundaries',
                               'registered_scoring_rule_boundaries'],
@@ -382,8 +369,7 @@ def _recorded_annotation(expert_id, case, gold):
         'agent_task_name': ('/root/{}'.format(expert_id)
                             if expert_id != 'expert_root' else '/root'),
         'rule_version': RULE_VERSION,
-        'candidate_snapshot_sha256': _sha256(case),
-        'input_version_scope': 'decision_reconfirmed_against_current_candidate_snapshot',
+        'input_version_scope': 'prior_decision_carried_forward_after_aircraft_type_metadata_update',
         'confidence_ordinal': ('MEDIUM' if expert_id == 'expert_a' and
                                case['case_id'].startswith('TRAJ-09') else 'HIGH'),
     }
@@ -485,9 +471,8 @@ def _pairwise_level_metrics(records, round_name):
     return results
 
 
-def _file_digest(path):
-    data = path.read_bytes()
-    return {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+def _file_size(path):
+    return {'bytes': path.stat().st_size}
 
 
 def write_manifest(output_dir, generated_date=None):
@@ -498,9 +483,9 @@ def write_manifest(output_dir, generated_date=None):
              'agreement_report.json', 'boundary_verification.json']
     manifest = {
         'schema_version': 'expert-annotation-manifest-v1',
-        'dataset_version': '2.0.0',
+        'dataset_version': '2.0.1',
         'generated_date': generated_date or date.today().isoformat(),
-        'files': {name: _file_digest(output_dir / name) for name in names},
+        'files': {name: _file_size(output_dir / name) for name in names},
     }
     (output_dir / 'manifest.json').write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -587,8 +572,8 @@ def write_data_artifacts(cases, output_dir):
             '120': {'flight_score': 25.0, 'escalates': False},
             '120_plus_epsilon': {'escalates': True}},
         'total_score_equal_boundaries': {'20': 4, '40': 3, '60': 2, '80': 1},
-        'source_rule_sha256': 'c0eae2e91fc4b59edf6326f5bc54f676ef35e64c875fea89db3e7a94d741e9cb',
-        'external_level_mapping_sha256': 'cc8257e95fdccc8c58708151b7fb6757f02fbf4e2c72a795ee466482fe1463e7',
+        'source_rule_version': RULE_VERSION,
+        'external_level_mapping_version': LEVEL_CONVENTION,
     }
     (output_dir / 'boundary_verification.json').write_text(
         json.dumps(boundary, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

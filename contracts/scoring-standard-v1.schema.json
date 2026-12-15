@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scoring standard document v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "standard_id",
+    "version",
+    "level_convention",
+    "score_definition",
+    "criteria",
+    "exceptions",
+    "evidence_requirements",
+    "effective_date",
+    "approval_status",
+    "source_document"
+  ],
+  "properties": {
+    "standard_id": {
+      "$ref": "#/$defs/text"
+    },
+    "version": {
+      "$ref": "#/$defs/text"
+    },
+    "level_convention": {
+      "$ref": "#/$defs/text"
+    },
+    "score_definition": {
+      "type": "object"
+    },
+    "criteria": {
+      "$ref": "#/$defs/entries"
+    },
+    "exceptions": {
+      "$ref": "#/$defs/entries"
+    },
+    "evidence_requirements": {
+      "$ref": "#/$defs/entries"
+    },
+    "effective_date": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      ]
+    },
+    "approval_status": {
+      "enum": [
+        "UNCONFIRMED",
+        "DRAFT",
+        "APPROVED",
+        "REJECTED",
+        "RETIRED"
+      ]
+    },
+    "source_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "approval_status": {
+            "const": "APPROVED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "effective_date": {
+            "type": "string"
+          },
+          "score_definition": {
+            "minProperties": 1
+          },
+          "criteria": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "minProperties": 1
+      }
+    }
+  }
+}

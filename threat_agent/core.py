@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import base64
 import copy
-import hashlib
 import json
+import logging
 import math
+import time
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional, Set
-from .model import ModelError
+from .model import LlamaCppModel, ModelError, OpenAICompatibleModel, prepare_messages
 from .features import derive_features
 from .claims import ClaimVerifier, NUMERIC_UNITS, VERSION as CLAIM_VERSION, resolve_evidence_ref
 from .evidence import (
@@ -16,8 +18,17 @@ from .evidence import (
     snapshot_type_taxonomy,
 )
 from .levels import LEVEL_CONVENTION, LEVEL_LABELS, NORMAL_LEVEL
+from .scoring_standard import ScoringStandard, ScoringStandardError
+from .scoring_standard_context import ScoringStandardContextBuilder
+from .score_level_policy import ScoreLevelPolicy
+from .score_validation import ScoreValidityVerifier
 from .rag import (behavior_vector, compress_trajectory, cosine_similarity,
-                  valid_embedding, validate_confirmed_case, validate_trajectory_summary)
+                  valid_embedding, validate_confirmed_case, validate_trajectory_summary,
+                  case_standard_compatibility, INCLUDED_CASE_STATUSES,
+                  case_retrieval_policy)
+
+_LOG = logging.getLogger(__name__)
+_MAX_CONTEXT_CHARS = 24_000
 
 
 class ValidationError(ValueError):
@@ -26,7 +37,8 @@ class ValidationError(ValueError):
 
 FUSION_FIELDS = set('target_id target_type aircraft_type blacklisted reportingStation sourceRadarTargets sourceOpticTargets sourceRadioSignalEntitys sourceRadioPhotoTargetEntitys fusionId timestamp sendTime speed heading altitudeM latitude longitude horizontalRangeM distanceToDeviceM confidence'.split())
 FUSION_REQUIRED = set('target_id blacklisted reportingStation sourceRadarTargets sourceOpticTargets sourceRadioSignalEntitys sourceRadioPhotoTargetEntitys'.split())
-OPERATION_FIELDS = set('plan_id defense_center zone_id action_status protected_zone mode'.split())
+OPERATION_FIELDS = set(
+    'plan_id defense_center zone_id action_status protected_zone mode work_mode'.split())
 QUALITY = set('source_id sensor_time_us gateway_recv_time_us trust_level verify_status snr_db signal_power msg_version remark'.split())
 SOURCES = {
     'sourceRadarTargets': set('target_id quality_meta lon lat alt_m radial_speed_m_s azimuth_deg elevation_deg slant_range_m vx_m_s vy_m_s vz_m_s rcs target_type raw_payload'.split()),
@@ -96,6 +108,8 @@ def validate_fusion(fusion: dict) -> dict:
             _object(entry, allowed, f'{field}/{i}')
             if not SOURCE_REQUIRED[field] <= entry.keys():
                 raise ValidationError(f'{field}/{i} missing required fields')
+            if 'Link_Type' in entry and entry['Link_Type'] not in ('0', '1', '2', '3', '4', '5'):
+                raise ValidationError(f'{field}/{i}/Link_Type must be a string code from 0 to 5')
             _object(entry['quality_meta'], QUALITY, f'{field}/{i}/quality_meta')
             quality = entry['quality_meta']
             if not {'source_id', 'sensor_time_us', 'gateway_recv_time_us', 'trust_level', 'verify_status'} <= quality.keys():
@@ -136,6 +150,9 @@ def validate_operation(operation: dict) -> dict:
         raise ValidationError('invalid zone_id')
     if type(operation['mode']) is not int or operation['mode'] not in (1, 2):
         raise ValidationError('invalid mode')
+    # 6.2.2.1：0 手动，1 自动。与行车状态 mode 分开校验。
+    if type(operation['work_mode']) is not int or operation['work_mode'] not in (0, 1):
+        raise ValidationError('invalid work_mode')
     specs = [('defense_center', {'lat', 'lon', 'hight'}), ('protected_zone', {'radius_Y', 'radius_G', 'radius_J'}), ('action_status', {f'Status_{i}' for i in range(1, 9)})]
     for name, fields in specs:
         entries = operation[name]
@@ -192,6 +209,8 @@ def merge_operation_update(current: Optional[dict], update: dict) -> dict:
         else:
             # action_status is deliberately replaced as a whole; scalar fields replace directly.
             merged[key] = copy.deepcopy(value)
+    # Snapshots saved before work_mode was introduced have no value to carry forward.
+    merged.setdefault('work_mode', 0)
     return validate_operation(merged)
 
 
@@ -208,7 +227,7 @@ def _model_view(value: Any) -> Any:
                     raw = base64.b64decode(item, validate=True)
                 except (ValueError, base64.binascii.Error) as exc:
                     raise ValidationError(f'{key} invalid base64') from exc
-                result[key] = {'present': True, 'byte_length': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+                result[key] = {'present': True, 'byte_length': len(raw)}
             else:
                 result[key] = _model_view(item)
         return result
@@ -315,11 +334,11 @@ class MemoryStore:
                       key=lambda x: x['timestamp'])[-limit:]
 
     def context_for(self, fusion, window_ms=10_000, limit=30,
-                    identity_scope='station_target', top_k=3):
+                    identity_scope='station_target', top_k=3, scoring_standard_context=None):
         history = self.recent(fusion, window_ms, limit, identity_scope)
         summary = compress_trajectory(history, fusion)
         try:
-            cases = self.retrieve_similar_cases(summary, top_k)
+            cases = self.retrieve_similar_cases(summary, top_k, scoring_standard_context)
         except (OverflowError, TypeError, ValueError):
             cases = []
         return {'raw_history': history, 'trajectory_summary': summary,
@@ -332,13 +351,17 @@ class MemoryStore:
             raise ValueError('generated case embedding is invalid')
         self.confirmed_cases[case['case_id']] = (case, embedding)
 
-    def retrieve_similar_cases(self, trajectory_summary, limit=3):
+    def retrieve_similar_cases(self, trajectory_summary, limit=3, scoring_standard_context=None):
         if type(limit) is not int or not 0 <= limit <= 10:
             raise ValueError('case retrieval limit must be in [0,10]')
         query = behavior_vector(validate_trajectory_summary(trajectory_summary))
         matches = []
         for case, embedding in self.confirmed_cases.values():
+            compatibility = case_standard_compatibility(case, scoring_standard_context)
+            if compatibility not in INCLUDED_CASE_STATUSES:
+                continue
             item = copy.deepcopy(case)
+            item['standard_compatibility'] = compatibility
             item['similarity'] = cosine_similarity(query, embedding)
             matches.append(item)
         return sorted(matches, key=lambda item: (-item['similarity'], item['case_id']))[:limit]
@@ -350,7 +373,8 @@ class MemoryStore:
 
 class AssessmentService:
     def __init__(self, store, model, claim_verifier=None, explanation_reviewer=None,
-                 evidence_policy=None, type_taxonomy=None):
+                 evidence_policy=None, type_taxonomy=None, scoring_standard=None,
+                 score_validity_verifier=None):
         self.store, self.model = store, model
         self.claim_verifier = claim_verifier or ClaimVerifier()
         self.explanation_reviewer = explanation_reviewer
@@ -358,6 +382,14 @@ class AssessmentService:
         if not isinstance(self.evidence_policy, EvidencePolicy):
             raise ValueError('evidence_policy must be EvidencePolicy')
         self.type_taxonomy = snapshot_type_taxonomy(type_taxonomy)
+        if scoring_standard is not None and not isinstance(scoring_standard, ScoringStandard):
+            raise ScoringStandardError('scoring_standard must be ScoringStandard or None')
+        self.scoring_standard = scoring_standard
+        self.scoring_standard_context_builder = ScoringStandardContextBuilder()
+        self.score_level_policy = ScoreLevelPolicy()
+        self.score_validity_verifier = score_validity_verifier or ScoreValidityVerifier()
+        if not isinstance(self.score_validity_verifier, ScoreValidityVerifier):
+            raise ValueError('score_validity_verifier must be ScoreValidityVerifier')
 
     def accept_operation(self, operation, effective_ms, source_meta=None):
         current = self.store.operation_at(effective_ms)
@@ -366,6 +398,8 @@ class AssessmentService:
 
     def assess(self, fusion, event_ms=None, identity=None):
         result = self._assess(fusion, event_ms, identity)
+        result.setdefault('review_reasons', [result['error_code']]
+                          if result['status'] == 'REQUIRES_REVIEW' and 'error_code' in result else [])
         return {**result, 'human_review_required': True}
 
     def _assess(self, fusion, event_ms, identity):
@@ -379,9 +413,7 @@ class AssessmentService:
             defaults_applied.append('timestamp_from_record')
         if fusion.get('fusionId') is None:
             if identity is None:
-                identity = hashlib.sha256(
-                    json.dumps(fusion, sort_keys=True, ensure_ascii=False).encode('utf-8')
-                ).hexdigest()
+                identity = uuid.uuid4().hex
             fusion['fusionId'] = identity
             defaults_applied.append('fusion_id_from_record')
         operation_snapshot = self.store.operation_snapshot_at(fusion['timestamp'])
@@ -391,25 +423,19 @@ class AssessmentService:
             return {'status': 'REQUIRES_REVIEW', 'error_code': 'AMBIGUOUS_OPERATION',
                     'target_id': fusion['target_id']}
         operation = operation_snapshot['operation']
-        counts = [len(fusion[name]) for name in SOURCES]
-        if not any(counts):
-            result = {'status': 'REQUIRES_REVIEW', 'target_id': fusion['target_id'],
-                      'fusion_id': fusion['fusionId'], 'plan_id': operation['plan_id']}
-            try:
-                reply = self.model.assess({'observation_counts': counts})
-            except ModelError:
-                return {**result, 'status': 'FAILED', 'error_code': 'MODEL_UNAVAILABLE'}
-            if (not isinstance(reply, dict) or set(reply) != {'observation_count'}
-                    or type(reply['observation_count']) is not int or reply['observation_count'] != 0):
-                return {**result, 'error_code': 'INVALID_MODEL_OUTPUT'}
+        if not any(fusion[name] for name in SOURCES):
             self.store.add_target(fusion)
-            return {**result, 'error_code': 'NO_SENSOR_EVIDENCE'}
+            return {'status': 'REQUIRES_REVIEW', 'error_code': 'NO_SENSOR_EVIDENCE',
+                    'target_id': fusion['target_id'], 'fusion_id': fusion['fusionId'],
+                    'plan_id': operation['plan_id']}
         latest_timestamp = self.store.latest_target_timestamp(
             fusion, self.evidence_policy.identity_scope)
+        scoring_standard_context = self.scoring_standard_context_builder.build(self.scoring_standard)
         context = self.store.context_for(
             fusion, window_ms=self.evidence_policy.history_window_ms,
             limit=self.evidence_policy.history_limit,
             identity_scope=self.evidence_policy.identity_scope,
+            scoring_standard_context=copy.deepcopy(scoring_standard_context),
         )
         history = context['raw_history']
         # Leave the original state in local storage and exclude it from all public digests.
@@ -424,10 +450,10 @@ class AssessmentService:
             'trajectory_summary': context['trajectory_summary'],
         }
         view = _model_view(model_input)
+        retrieval_policy = case_retrieval_policy(scoring_standard_context)
         view['rag_context'] = {
             'retrieved_cases': copy.deepcopy(context['retrieved_cases']),
-            'retrieval_policy': {'top_k': 3, 'similarity': 'cosine',
-                                 'embedding': 'behavior-vector-v1'},
+            'retrieval_policy': retrieval_policy,
         }
         view['normalized'] = {'is_whitelisted': fusion['blacklisted']}
         view['derived_features'] = derive_features(fusion, operation, history)
@@ -442,58 +468,120 @@ class AssessmentService:
             'version': CLAIM_VERSION, 'numeric_fields': dict(NUMERIC_UNITS),
             'profiles': self.claim_verifier.describe_profiles(),
         }
+        provisional_mapping = (self.scoring_standard.to_dict()['score_definition'].get('level_mapping')
+                               if self.scoring_standard is not None else None)
         view['assessment_scope'] = {
             'excluded_fields': ['/operation/action_status'],
             'action_status_received': 'action_status' in operation,
             'level_semantics': dict(LEVEL_LABELS),
             'level_convention': LEVEL_CONVENTION,
+            'scoring_standard': copy.deepcopy(scoring_standard_context),
+            'provisional_level_mapping': copy.deepcopy(provisional_mapping),
         }
         encoded = json.dumps(view, ensure_ascii=False, separators=(',', ':'))
-        if len(encoded) > 24_000:
+        if len(encoded) > _MAX_CONTEXT_CHARS:
+            _LOG.info('assessment_context_limit context_chars=%d limit_chars=%d',
+                      len(encoded), _MAX_CONTEXT_CHARS)
             return {'status': 'REQUIRES_REVIEW', 'error_code': 'CONTEXT_LIMIT', 'target_id': fusion['target_id']}
+        messages, projected_rag, used_cases = prepare_messages(view)
+        rag_audit = {
+            'policy': retrieval_policy, 'used_cases': used_cases,
+        }
         try:
-            candidate, model_normalizations = _validated_candidate(
-                self.model.assess(view), view
-            )
+            started = time.perf_counter()
+            try:
+                assess_model = self.model.assess
+                if getattr(assess_model, '__func__', None) in (LlamaCppModel.assess, OpenAICompatibleModel.assess):
+                    response = self.model._assess_prepared(view, messages)
+                else:
+                    response = assess_model(view)
+            finally:
+                _LOG.info('assessment_model_call duration_ms=%.3f',
+                          (time.perf_counter() - started) * 1000)
+            candidate, model_normalizations = _validated_candidate(response, view)
             factors = candidate['key_factors']
             verification_view = {**view, 'history': _model_view(history)}
             verification = self.claim_verifier.verify(factors, verification_view)
         except ModelError:
-            return {'status': 'FAILED', 'error_code': 'MODEL_UNAVAILABLE', 'target_id': fusion['target_id']}
+            return {'status': 'FAILED', 'error_code': 'MODEL_UNAVAILABLE', 'target_id': fusion['target_id'],
+                    'rag_audit': {**rag_audit, 'model_call_status': 'FAILED'}}
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
-            return {'status': 'REQUIRES_REVIEW', 'error_code': 'INVALID_MODEL_OUTPUT', 'detail': str(exc), 'target_id': fusion['target_id']}
+            return {'status': 'REQUIRES_REVIEW', 'error_code': 'INVALID_MODEL_OUTPUT', 'detail': str(exc),
+                    'target_id': fusion['target_id'],
+                    'rag_audit': {**rag_audit, 'model_call_status': 'INVALID_OUTPUT'}}
         self.store.add_target(fusion)
-        status = 'ASSESSED'
-        error_code = None
+        review_reasons = []
         if fusion['blacklisted'] and candidate['level'] != NORMAL_LEVEL:
-            status, error_code = 'REQUIRES_REVIEW', 'WHITELIST_CONFLICT'
-        elif view['temporal_evidence']['sampling_status'] == 'CONFLICTING_EVIDENCE':
-            status, error_code = 'REQUIRES_REVIEW', 'TEMPORAL_EVIDENCE_CONFLICT'
-        elif view['temporal_evidence']['arrival_status'] == 'LATE':
-            status, error_code = 'REQUIRES_REVIEW', 'LATE_EVENT'
-        elif view['type_evidence']['status'] == 'CONFLICTING_EVIDENCE':
-            status, error_code = 'REQUIRES_REVIEW', 'TARGET_TYPE_CONFLICT'
-        elif view['derived_features']['missing_fields']:
-            status, error_code = 'REQUIRES_REVIEW', 'MISSING_KINEMATICS'
-        elif candidate['confidence'] < 0.35:
-            status, error_code = 'REQUIRES_REVIEW', 'LOW_CONFIDENCE'
-        elif verification['status'] != 'SUPPORTED':
-            status, error_code = 'REQUIRES_REVIEW', 'EXPLANATION_NOT_VERIFIED'
+            review_reasons.append('WHITELIST_CONFLICT')
+        if view['temporal_evidence']['sampling_status'] == 'CONFLICTING_EVIDENCE':
+            review_reasons.append('TEMPORAL_EVIDENCE_CONFLICT')
+        if view['temporal_evidence']['arrival_status'] == 'LATE':
+            review_reasons.append('LATE_EVENT')
+        if view['type_evidence']['status'] == 'CONFLICTING_EVIDENCE':
+            review_reasons.append('TARGET_TYPE_CONFLICT')
+        if view['derived_features']['missing_fields']:
+            review_reasons.append('MISSING_KINEMATICS')
+        if candidate['confidence'] < 0.35:
+            review_reasons.append('LOW_CONFIDENCE')
+        if verification['status'] != 'SUPPORTED':
+            review_reasons.append('EXPLANATION_NOT_VERIFIED')
+        # Auxiliary review still evaluates explanations when prior fact checks pass.
+        # Scoring checks below independently prevent it from certifying a score.
+        fact_checks_passed = not review_reasons
         auxiliary = {'status': 'DISABLED', 'authoritative': False}
         if self.explanation_reviewer is not None:
-            if status == 'ASSESSED':
+            if fact_checks_passed:
                 auxiliary = self.explanation_reviewer.review(view, candidate)
             else:
                 auxiliary = {'status': 'SKIPPED', 'authoritative': False,
                              'reason_code': 'DETERMINISTIC_CHECK_FAILED'}
         auxiliary_warning = []
-        if status == 'ASSESSED' and auxiliary['status'] not in ('DISABLED', 'SUPPORTED'):
-            status = 'REQUIRES_REVIEW'
+        if fact_checks_passed and auxiliary['status'] not in ('DISABLED', 'SUPPORTED'):
             error_code = ('AUXILIARY_REVIEW_UNAVAILABLE' if auxiliary['status'] == 'UNAVAILABLE'
                           else 'AUXILIARY_REVIEW_INVALID_OUTPUT' if auxiliary['status'] == 'INVALID_OUTPUT'
                           else 'AUXILIARY_REVIEW_CONCERN')
             auxiliary_warning = [error_code]
+            review_reasons.append(error_code)
             verification['reasoning'] += '辅助审阅未通过或未完成，需要人工复核。'
+        consistency = (self.score_level_policy.verify_mapping(candidate, provisional_mapping)
+                       if provisional_mapping is not None else
+                       self.score_level_policy._verify_with_context(candidate, scoring_standard_context))
+        verify_score = self.score_validity_verifier.verify
+        if getattr(verify_score, '__func__', None) is ScoreValidityVerifier.verify:
+            score_validity = self.score_validity_verifier._verify_with_context(
+                candidate, view, self.scoring_standard, scoring_standard_context,
+            )
+        else:
+            score_validity = verify_score(candidate, view, self.scoring_standard)
+        conclusion_verification = {
+            'score_range': {'status': 'SUPPORTED', 'reason_code': 'CANDIDATE_SCHEMA_VALID'},
+            'score_level_consistency': {
+                **consistency,
+                'policy_status': consistency['status'],
+                'status': {'CONSISTENT': 'SUPPORTED', 'MISMATCH': 'CONTRADICTED',
+                           'UNVERIFIABLE': 'UNVERIFIABLE'}[consistency['status']],
+            },
+            'score_standard_compliance': score_validity['standard_compliance'],
+            'score_validity': {key: value for key, value in score_validity.items()
+                               if key != 'standard_compliance'},
+        }
+        check_statuses = [entry['status'] for entry in conclusion_verification.values()]
+        conclusion_verification['status'] = (
+            'SUPPORTED' if all(value == 'SUPPORTED' for value in check_statuses)
+            else 'UNVERIFIABLE' if 'UNVERIFIABLE' in check_statuses else 'PARTIAL')
+        conclusion_verification['reason_code'] = (
+            'ALL_CONCLUSION_CHECKS_SUPPORTED' if conclusion_verification['status'] == 'SUPPORTED'
+            else 'CONCLUSION_NOT_FULLY_VERIFIED')
+        standard_context = scoring_standard_context
+        if consistency['status'] != 'CONSISTENT':
+            review_reasons.append('SCORE_LEVEL_MISMATCH' if consistency['status'] == 'MISMATCH'
+                                  else 'SCORE_LEVEL_UNVERIFIABLE')
+        if candidate['uncertainties']:
+            review_reasons.append('MODEL_REPORTED_UNCERTAINTY')
+        review_reasons.append('PROVISIONAL_SCORING')
+        review_reasons = list(dict.fromkeys(review_reasons))
+        status = 'REQUIRES_REVIEW' if review_reasons else 'ASSESSED'
+        error_code = review_reasons[0] if review_reasons else None
         assessment = {'level': str(candidate['level']), 'score': candidate['risk_score'], 'AI_confidence': candidate['confidence'] * 100, 'assess_reasoning': verification['reasoning']}
         evidence_uncertainties = []
         temporal_reasons = {
@@ -513,6 +601,8 @@ class AssessmentService:
             if reason and reason not in evidence_uncertainties:
                 evidence_uncertainties.append(reason)
         result = {'status': status, 'target_id': fusion['target_id'], 'fusion_id': fusion['fusionId'],
+                'review_reasons': review_reasons,
+                'rag_audit': {**rag_audit, 'model_call_status': 'RETURNED'},
                 'plan_id': operation['plan_id'], 'level': candidate['level'], 'risk_score': candidate['risk_score'],
                 'level_convention': LEVEL_CONVENTION,
                 'confidence': candidate['confidence'],
@@ -520,24 +610,30 @@ class AssessmentService:
                 'type_evidence': view['type_evidence'],
                 'key_factors': verification['verified_factors'],
                 'reasoning': verification['reasoning'],
-                'uncertainties': ['分数和等级尚未核验'] + evidence_uncertainties + [
+                'uncertainties': (['分数和等级尚未核验']
+                                  if conclusion_verification['status'] != 'SUPPORTED' else []) + (
+                    [standard_context['reason_code']]
+                    if standard_context['status'] != 'AVAILABLE'
+                    else []
+                ) + evidence_uncertainties + [
                     check['reason_code'] for check in
                     verification['checks'] + verification['evidence_checks']
-                    if check['status'] != 'SUPPORTED'] + auxiliary_warning,
+                    if check['status'] != 'SUPPORTED'] + auxiliary_warning + review_reasons,
                 'explanation_verification': {key: value for key, value in verification.items()
                                              if key not in ('verified_factors', 'reasoning')},
-                'conclusion_verification': {'status': 'UNVERIFIABLE',
-                                            'reason_code': 'NO_VALIDATED_SCORING_POLICY'},
+                'conclusion_verification': conclusion_verification,
+                'scoring_standard': {
+                    key: value for key, value in standard_context.items()
+                    if key in ('status', 'reason_code', 'as_of_date', 'standard_id', 'version',
+                               'approval_status', 'effective_date', 'level_convention')
+                },
                 'auxiliary_review': auxiliary,
-                'model_explanation_sha256': hashlib.sha256(json.dumps({
-                    key: candidate[key] for key in ('reasoning', 'key_factors', 'uncertainties')
-                }, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest(),
                 'model_output_normalizations': model_normalizations,
                 'ingestion_defaults': defaults_applied,
                 'operation_snapshot': {'effective_ms': operation_snapshot['effective_ms'],
                                        'source': operation_snapshot['source']},
-                'snapshot_sha256': hashlib.sha256(json.dumps(model_snapshot, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
                 'compatibility': {'threatAssessment': [assessment]} if status == 'ASSESSED' else None}
         if error_code:
             result['error_code'] = error_code
+        result['uncertainties'] = list(dict.fromkeys(result['uncertainties']))
         return result

@@ -10,7 +10,8 @@ from pathlib import Path
 from .levels import LEVEL_CONVENTION
 from .rag import (EMBEDDING_VERSION, behavior_vector, compress_trajectory,
                   cosine_similarity, valid_embedding, validate_confirmed_case,
-                  validate_trajectory_summary)
+                  validate_trajectory_summary, active_standard_reference,
+                  case_standard_compatibility, INCLUDED_CASE_STATUSES)
 
 
 # Identify both the entry point and the fixture-only database format.
@@ -87,6 +88,8 @@ class SQLiteStore:
                 UNIQUE(topic, partition_id, offset_id)
             );
             CREATE INDEX IF NOT EXISTS idx_inbox_state ON inbox(state, event_ms);
+            CREATE INDEX IF NOT EXISTS idx_inbox_waiting_created
+                ON inbox(state, created_ms) WHERE state='WAITING_OPERATION';
             CREATE TABLE IF NOT EXISTS outbox (
                 output_id TEXT PRIMARY KEY,
                 source_inbox_id INTEGER NOT NULL,
@@ -98,17 +101,24 @@ class SQLiteStore:
                 attempts INTEGER NOT NULL DEFAULT 0,
                 created_ms INTEGER NOT NULL,
                 published_ms INTEGER,
+                quarantine_reason TEXT,
                 FOREIGN KEY(source_inbox_id) REFERENCES inbox(inbox_id)
             );
             CREATE INDEX IF NOT EXISTS idx_outbox_state ON outbox(state, created_ms);
             '''
         )
         # Upgrade databases created by the first prototype without deleting data.
+        self.db.execute('BEGIN IMMEDIATE')
         operation_columns = {
             row['name'] for row in self.db.execute('PRAGMA table_info(operations)').fetchall()
         }
         if 'source_meta' not in operation_columns:
             self.db.execute("ALTER TABLE operations ADD COLUMN source_meta TEXT NOT NULL DEFAULT '{}'")
+        outbox_columns = {
+            row['name'] for row in self.db.execute('PRAGMA table_info(outbox)').fetchall()
+        }
+        if 'quarantine_reason' not in outbox_columns:
+            self.db.execute('ALTER TABLE outbox ADD COLUMN quarantine_reason TEXT')
         for table in ('operations', 'targets'):
             columns = {row['name'] for row in self.db.execute(f'PRAGMA table_info({table})')}
             if 'stored_ms' not in columns:
@@ -122,6 +132,13 @@ class SQLiteStore:
         if 'level_convention' not in case_columns:
             self.db.execute("ALTER TABLE confirmed_cases ADD COLUMN level_convention TEXT "
                             "NOT NULL DEFAULT 'legacy-unverified'")
+        for column in ('scoring_standard_id', 'scoring_standard_version'):
+            if column not in case_columns:
+                self.db.execute(f'ALTER TABLE confirmed_cases ADD COLUMN {column} TEXT')
+        if 'scoring_standard_sha256' in case_columns:
+            self.db.execute('ALTER TABLE confirmed_cases DROP COLUMN scoring_standard_sha256')
+        self.db.execute('CREATE INDEX IF NOT EXISTS idx_cases_scoring_standard '
+                        'ON confirmed_cases(scoring_standard_id, scoring_standard_version)')
         self.db.commit()
 
     def add_operation(self, operation, effective_ms, source_meta=None):
@@ -193,11 +210,11 @@ class SQLiteStore:
         return sorted((json.loads(row['body']) for row in rows), key=lambda item: item['timestamp'])
 
     def context_for(self, fusion, window_ms=10_000, limit=30,
-                    identity_scope='station_target', top_k=3):
+                    identity_scope='station_target', top_k=3, scoring_standard_context=None):
         history = self.recent(fusion, window_ms, limit, identity_scope)
         summary = compress_trajectory(history, fusion)
         try:
-            cases = self.retrieve_similar_cases(summary, top_k)
+            cases = self.retrieve_similar_cases(summary, top_k, scoring_standard_context)
         except (OverflowError, TypeError, ValueError):
             cases = []
         return {
@@ -211,27 +228,36 @@ class SQLiteStore:
         embedding = behavior_vector(case['behavior_summary'])
         if not valid_embedding(embedding):
             raise ValueError('generated case embedding is invalid')
+        reference = case['scoring_standard'] or {}
         with self._lock, self.db:
             self.db.execute(
                 'INSERT OR REPLACE INTO confirmed_cases('
-                'case_id, body, embedding, embedding_version, level_convention, stored_ms) '
-                'VALUES (?, ?, ?, ?, ?, ?)',
+                'case_id, body, embedding, embedding_version, level_convention, stored_ms, '
+                'scoring_standard_id, scoring_standard_version) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 (case['case_id'], json.dumps(case, ensure_ascii=False, allow_nan=False),
                  json.dumps(embedding, allow_nan=False), EMBEDDING_VERSION,
-                 LEVEL_CONVENTION, int(time.time() * 1000)),
+                 LEVEL_CONVENTION, int(time.time() * 1000), reference.get('standard_id'),
+                 reference.get('version')),
             )
 
-    def retrieve_similar_cases(self, trajectory_summary, limit=3):
+    def retrieve_similar_cases(self, trajectory_summary, limit=3, scoring_standard_context=None):
         if type(limit) is not int or not 0 <= limit <= 10:
             raise ValueError('case retrieval limit must be in [0,10]')
         if limit == 0:
             return []
         query = behavior_vector(validate_trajectory_summary(trajectory_summary))
+        active = active_standard_reference(scoring_standard_context)
+        where = 'embedding_version=? AND level_convention=?'
+        parameters = [EMBEDDING_VERSION, LEVEL_CONVENTION]
+        if active is not None:
+            where += ' AND scoring_standard_id=? AND scoring_standard_version=?'
+            parameters.extend([active['standard_id'], active['version']])
         with self._lock:
             rows = self.db.execute(
-                'SELECT body, embedding FROM confirmed_cases '
-                'WHERE embedding_version=? AND level_convention=? ORDER BY case_id',
-                (EMBEDDING_VERSION, LEVEL_CONVENTION),
+                'SELECT body, embedding, scoring_standard_id, scoring_standard_version '
+                'FROM confirmed_cases WHERE ' + where + ' ORDER BY case_id',
+                parameters,
             ).fetchall()
         matches = []
         for row in rows:
@@ -240,6 +266,14 @@ class SQLiteStore:
                 case = validate_confirmed_case(json.loads(row['body']))
                 if not valid_embedding(embedding):
                     continue
+                reference = case['scoring_standard'] or {}
+                if any(row[column] != reference.get(key) for column, key in (
+                        ('scoring_standard_id', 'standard_id'), ('scoring_standard_version', 'version'))):
+                    continue
+                compatibility = case_standard_compatibility(case, scoring_standard_context)
+                if compatibility not in INCLUDED_CASE_STATUSES:
+                    continue
+                case['standard_compatibility'] = compatibility
                 case['similarity'] = cosine_similarity(query, embedding)
                 matches.append(case)
             except (TypeError, ValueError, json.JSONDecodeError):
@@ -309,11 +343,17 @@ class SQLiteStore:
             ).fetchall()
         return [self._inbox_dict(row) for row in rows]
 
-    def finish_with_outbox(self, inbox_id, state, outbox=None, error=None):
+    def finish_with_outbox(self, inbox_id, state, outbox=None, error=None,
+                           replace_result=False):
         """Atomically record the terminal inbox state and its optional output."""
         now = int(time.time() * 1000)
         with self._lock, self.db:
             if outbox:
+                if replace_result:
+                    self.db.execute(
+                        'DELETE FROM outbox WHERE topic=? AND key_bytes=?',
+                        (outbox['topic'], sqlite3.Binary(outbox['key'])),
+                    )
                 self.db.execute(
                     'INSERT OR IGNORE INTO outbox(output_id, source_inbox_id, topic, key_bytes, '
                     'body, headers, state, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -327,22 +367,37 @@ class SQLiteStore:
             )
 
     def pending_outbox(self, limit=100):
-        cutoff = self._retention_cutoff()
         with self._lock:
             rows = self.db.execute(
-                "SELECT o.*, i.topic AS source_topic, i.kind AS source_kind "
+                "SELECT o.*, i.topic AS source_topic, i.kind AS source_kind, "
+                "i.partition_id AS source_partition, i.offset_id AS source_offset "
                 "FROM outbox AS o LEFT JOIN inbox AS i ON i.inbox_id = o.source_inbox_id "
-                "WHERE o.state='PENDING' AND o.created_ms > ? "
-                "AND (i.inbox_id IS NULL OR i.created_ms > ?) "
+                "WHERE o.state='PENDING' "
                 "ORDER BY o.created_ms, o.output_id LIMIT ?",
-                (cutoff, cutoff, limit),
+                (limit,),
             ).fetchall()
-        return [{
-            'output_id': row['output_id'], 'source_inbox_id': row['source_inbox_id'],
-            'source_topic': row['source_topic'], 'source_kind': row['source_kind'],
-            'topic': row['topic'], 'key': bytes(row['key_bytes']), 'body': bytes(row['body']),
-            'headers': json.loads(row['headers']), 'attempts': row['attempts'],
-        } for row in rows]
+        items = []
+        for row in rows:
+            try:
+                headers = json.loads(row['headers'])
+            except (ValueError, TypeError, RecursionError):
+                headers = None
+            items.append({
+                'output_id': row['output_id'], 'source_inbox_id': row['source_inbox_id'],
+                'source_topic': row['source_topic'], 'source_kind': row['source_kind'],
+                'source_partition': row['source_partition'], 'source_offset': row['source_offset'],
+                'topic': row['topic'], 'key': row['key_bytes'], 'body': row['body'],
+                'headers': headers, 'attempts': row['attempts'],
+            })
+        return items
+
+    def quarantine_outbox(self, output_id, reason):
+        with self._lock, self.db:
+            self.db.execute(
+                "UPDATE outbox SET state='QUARANTINED', quarantine_reason=? "
+                "WHERE output_id=? AND state='PENDING'",
+                (reason, output_id),
+            )
 
     def mark_outbox_attempt(self, output_id):
         with self._lock, self.db:
@@ -357,10 +412,14 @@ class SQLiteStore:
 
     def counts(self):
         with self._lock:
+            waiting_count, oldest_created_ms = self.db.execute(
+                "SELECT count(*), min(created_ms) FROM inbox WHERE state='WAITING_OPERATION'"
+            ).fetchone()
             return {
-                'waiting_inbox': self.db.execute(
-                    "SELECT count(*) FROM inbox WHERE state='WAITING_OPERATION'"
-                ).fetchone()[0],
+                'waiting_inbox': waiting_count,
+                'oldest_waiting_inbox_age_ms': (
+                    max(0, int(time.time() * 1000) - oldest_created_ms) if waiting_count else 0
+                ),
                 'pending_outbox': self.db.execute(
                     "SELECT count(*) FROM outbox WHERE state='PENDING'"
                 ).fetchone()[0],
@@ -378,10 +437,13 @@ class SQLiteStore:
         with self._lock:
             with self.db:
                 self.db.execute(
-                    'DELETE FROM outbox WHERE created_ms <= ? OR source_inbox_id IN '
-                    '(SELECT inbox_id FROM inbox WHERE created_ms <= ?)', (cutoff, cutoff),
+                    "DELETE FROM outbox WHERE state != 'PENDING' AND created_ms <= ?", (cutoff,),
                 )
-                self.db.execute('DELETE FROM inbox WHERE created_ms <= ?', (cutoff,))
+                self.db.execute(
+                    'DELETE FROM inbox WHERE created_ms <= ? AND NOT EXISTS '
+                    '(SELECT 1 FROM outbox WHERE outbox.source_inbox_id = inbox.inbox_id '
+                    "AND outbox.state = 'PENDING')", (cutoff,),
+                )
                 self.db.execute('DELETE FROM targets WHERE stored_ms <= ?', (cutoff,))
                 self.db.execute('DELETE FROM operations WHERE stored_ms <= ?', (cutoff,))
             return self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0] == 0

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Recorded Agent benchmark prediction v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sample_id",
+    "agent_result",
+    "input_snapshot"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "agent_result": {},
+    "input_snapshot": {
+      "type": "object"
+    }
+  },
+  "$comment": "agent_result may be malformed so invalid outputs can be counted; input/run provenance is validated separately."
+}

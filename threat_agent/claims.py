@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
-import json
 import math
 import re
 
@@ -45,11 +43,6 @@ def _number(value):
         return type(value) in (int, float) and math.isfinite(value)
     except OverflowError:
         return False
-
-
-def _digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
-                                     allow_nan=False).encode('utf-8')).hexdigest()
 
 
 class ClaimVerifier:
@@ -142,7 +135,6 @@ class ClaimVerifier:
         return {
             'status': 'SUPPORTED' if supported else 'REQUIRES_REVIEW',
             'scope': 'input_evidence_consistency', 'version': VERSION,
-            'evidence_sha256': _digest(view), 'profiles_sha256': _digest(self._profiles),
             'checks': checks,
             'evidence_checks': evidence_checks,
             'verified_factors': verified, 'reasoning': reasoning,

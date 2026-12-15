@@ -1,42 +1,59 @@
 """Crash-recoverable ingestion pipeline shared by Kafka and local debugging."""
 from __future__ import annotations
 
-import hashlib
 import json
+import re
+import time
 from threading import RLock
 
 from .core import ValidationError
+from .response_adapter import UnpublishableAssessment, build_threat_result
 from .sandbox import FixtureRejected, normalize_fixture
+
+
+class _NonFiniteJSON(ValueError):
+    pass
+
+
+def _reject_non_finite_json(value):
+    raise _NonFiniteJSON(f'non-finite JSON constant: {value}')
 
 
 class DurablePipeline:
     def __init__(self, store, service, result_topic='agent.test.threat-results.v1',
-                 error_topic='agent.test.errors.v1', input_topics=None, fixtures_only=False):
+                 error_topic='agent.test.errors.v1', input_topics=None, fixtures_only=False,
+                 publish_mode='shadow'):
+        if publish_mode not in ('shadow', 'business'):
+            raise ValueError('publish_mode must be shadow or business')
         self.store = store
         self.service = service
         self.result_topic = result_topic
         self.error_topic = error_topic
         self.input_topics = input_topics
         self.fixtures_only = fixtures_only
+        self.publish_mode = publish_mode
         self._lock = RLock()
 
     @staticmethod
     def _output_id(item, suffix):
-        identity = '{}:{}:{}:{}'.format(
-            item['topic'], item['partition'], item['offset'], suffix
-        ).encode('utf-8')
-        return hashlib.sha256(identity).hexdigest()
+        return '{}:{}:{}:{}'.format(item['topic'], item['partition'], item['offset'], suffix)
 
-    def _outbox(self, item, topic, key, document, suffix):
+    def _outbox(self, item, topic, key, document, suffix, *, include_message_id=True,
+                headers=None):
         output_id = self._output_id(item, suffix)
-        document['message_id'] = output_id
-        body = json.dumps(document, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        if include_message_id:
+            document['message_id'] = output_id
+        body = json.dumps(
+            document, ensure_ascii=False, separators=(',', ':'), allow_nan=False,
+        ).encode('utf-8')
+        outbox_headers = [['agent-message-id', output_id]]
+        outbox_headers.extend(headers or [])
         return {
             'output_id': output_id,
             'topic': topic,
             'key': key,
             'body': body,
-            'headers': [['agent-message-id', output_id]],
+            'headers': outbox_headers,
         }
 
     def _fail(self, item, code):
@@ -66,6 +83,31 @@ class DurablePipeline:
         if result.get('status') == 'INSUFFICIENT_DATA' and 'operation' in result.get('missing_fields', []):
             self.store.set_inbox_state(item['inbox_id'], 'WAITING_OPERATION')
             return {'state': 'WAITING_OPERATION'}
+        if self.publish_mode == 'business':
+            try:
+                output = build_threat_result(
+                    document, result, send_time_ms=int(time.time() * 1000),
+                )
+            except UnpublishableAssessment:
+                code = result.get('error_code')
+                if not isinstance(code, str) or not re.fullmatch(r'[A-Z][A-Z0-9_]{1,63}', code):
+                    code = 'ASSESSMENT_NOT_PUBLISHABLE'
+                return self._fail(item, code)
+            status = result['status']
+            headers = [
+                ['agent-assessment-status', status],
+                ['agent-review-required', 'true' if status == 'REQUIRES_REVIEW' else 'false'],
+                ['source-topic', item['topic']],
+                ['source-partition', str(item['partition'])],
+                ['source-offset', str(item['offset'])],
+            ]
+            outbox = self._outbox(
+                item, self.result_topic, document['target_id'].encode('utf-8'),
+                output, 'result', include_message_id=False, headers=headers,
+            )
+            self.store.finish_with_outbox(item['inbox_id'], 'DONE', outbox,
+                                          replace_result=True)
+            return {'state': 'DONE', 'result': result}
         envelope = {
             'schema_version': 'agent-threat-v1',
             'agent': result,
@@ -82,7 +124,9 @@ class DurablePipeline:
 
     def _process(self, item):
         try:
-            document = json.loads(item['body'].decode('utf-8'))
+            document = json.loads(
+                item['body'].decode('utf-8'), parse_constant=_reject_non_finite_json,
+            )
             if not isinstance(document, dict):
                 raise ValidationError('message root must be an object')
             if item['kind'] == 'operation':
@@ -97,7 +141,7 @@ class DurablePipeline:
             if item['kind'] == 'fusion':
                 return self._process_fusion(item, document)
             raise ValidationError('unsupported message kind')
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, _NonFiniteJSON):
             return self._fail(item, 'INVALID_JSON')
         except ValidationError:
             return self._fail(item, 'VALIDATION_ERROR')
