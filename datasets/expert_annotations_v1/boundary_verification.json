@@ -24,6 +24,6 @@
     "60": 2,
     "80": 1
   },
-  "source_rule_sha256": "c0eae2e91fc4b59edf6326f5bc54f676ef35e64c875fea89db3e7a94d741e9cb",
-  "external_level_mapping_sha256": "cc8257e95fdccc8c58708151b7fb6757f02fbf4e2c72a795ee466482fe1463e7"
+  "source_rule_version": "IG2.482.062/V1.0.2+java-threat-rule-v1+external-6.1.3-level-map-v1",
+  "external_level_mapping_version": "external-6.1.3-threat-level-v1"
 }

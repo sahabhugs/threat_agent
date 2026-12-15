@@ -147,6 +147,16 @@ class TransportTest(unittest.TestCase):
         self.assertNotIn('target_id', report)
         self.assertNotIn('key_factors', report)
 
+    def test_cli_smoke_reports_model_load_failure_without_local_details(self):
+        output = StringIO()
+        with patch.object(local_model_smoke, 'LlamaCppModel', side_effect=ModelError('private path')), patch.object(
+            sys, 'argv', ['local_model_smoke', '--model', 'fake.gguf']
+        ), redirect_stdout(output), self.assertRaises(SystemExit) as exc:
+            local_model_smoke.main()
+        self.assertEqual(exc.exception.code, 2)
+        self.assertEqual(json.loads(output.getvalue()),
+                         {'status': 'FAILED', 'error_code': 'MODEL_UNAVAILABLE'})
+
     @unittest.skipUnless(sys.platform == 'win32', 'Windows UNC path semantics')
     def test_embedded_backend_rejects_network_model_path_before_loading(self):
         module = ModuleType('llama_cpp')

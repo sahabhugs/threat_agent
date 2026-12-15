@@ -1,0 +1,1057 @@
+{
+  "standard_id": "IG2.482.062/V1.0.2",
+  "version": "1.0.2",
+  "level_convention": "external-6.1.3-threat-level-v1",
+  "score_definition": {
+    "total_score_range": {
+      "minimum": 0,
+      "maximum": 100
+    },
+    "level_mapping": [
+      {"level": 5, "minimum": 0, "maximum": 20, "include_minimum": true, "include_maximum": false},
+      {"level": 4, "minimum": 20, "maximum": 40, "include_minimum": true, "include_maximum": false},
+      {"level": 3, "minimum": 40, "maximum": 60, "include_minimum": true, "include_maximum": false},
+      {"level": 2, "minimum": 60, "maximum": 80, "include_minimum": true, "include_maximum": false},
+      {"level": 1, "minimum": 80, "maximum": 100, "include_minimum": true, "include_maximum": true}
+    ],
+    "implemented_components": [
+      {
+        "id": "flight_behavior_radial_speed",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "DIRECT_SCORE_BY_SPEED_INTERVAL",
+        "calculation": "直接采用命中速度区间的 direct_score",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "airspace_distance",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "DIRECT_SCORE_BY_DISTANCE_INTERVAL",
+        "calculation": "直接采用命中距离区间的 direct_score",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "speed_distance_combined_score",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "EQUAL_NORMALIZED_SUM",
+        "calculation": "两项均可用时 combined_score = (speed_score + distance_score) / 2；仅一项可用时采用该单项分数",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "target_type_score",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "DIRECT_SCORE_BY_TARGET_TYPE",
+        "calculation": "直接采用 target_type 字典项对应的 direct_score",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "speed_target_type_combined_score",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "EQUAL_NORMALIZED_SUM",
+        "calculation": "两项均可用时 combined_score = (speed_score + target_type_score) / 2；仅一项可用时采用该单项分数",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "distance_target_type_combined_score",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "EQUAL_NORMALIZED_SUM",
+        "calculation": "两项均可用时 combined_score = (distance_score + target_type_score) / 2；仅一项可用时采用该单项分数",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "speed_distance_target_type_combined_score",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "EQUAL_NORMALIZED_SUM",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "countermeasure_capability_score",
+        "score_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoring_mode": "DIRECT_SCORE_BY_LINK_TYPE_SET",
+        "calculation": "聚合选定信源中的 Link_Type 后，直接采用命中对抗能力档位的 direct_score",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "speed_countermeasure_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "distance_countermeasure_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "target_type_countermeasure_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "speed_distance_countermeasure_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "speed_target_type_countermeasure_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "distance_target_type_countermeasure_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      },
+      {
+        "id": "all_four_dimensions_combined_score",
+        "score_range": {"minimum": 0, "maximum": 100},
+        "scoring_mode": "AVAILABLE_DIMENSION_EQUAL_MEAN",
+        "calculation": "combined_score = sum(available_scores) / count(available_scores)",
+        "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE"
+      }
+    ],
+    "overall_aggregation_status": "ALL_TWO_THREE_AND_FOUR_DIMENSION_COMBINATIONS_AVAILABLE",
+    "combination_policy": {
+      "id": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "formula": "combined_score = sum(available_scores) / count(available_scores)",
+      "rounding": "不进行中间取整；最终结果四舍五入保留2位小数。",
+      "fallback": "部分维度不可用时，仅对可用维度求平均；只剩一个维度时直接采用该单项分数；全部依赖维度均不可用时不产生分数并转人工复核。"
+    },
+    "pre_scoring_gate_status": "WHITELIST_TERMINAL_GATE_AVAILABLE"
+  },
+  "criteria": [
+    {
+      "id": "WHITELIST-001",
+      "name": "白名单直接正常并终止评估",
+      "rule_kind": "PRE_SCORING_TERMINAL_GATE",
+      "priority": 0,
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "来源文档第1.1节规定白名单无人机不进行威胁评估；用户确认 blacklisted=1 时直接判为正常。",
+      "evidence_refs": [
+        "/fusion/blacklisted"
+      ],
+      "source_reference": {
+        "document_id": "IG2.482.062/V1.0.2",
+        "section": "1.1 威胁判定规则",
+        "clause": "黑白名单判定：白名单无人机不进行威胁评估"
+      },
+      "input_definition": {
+        "ref": "/fusion/blacklisted",
+        "business_encoding": {
+          "0": "非白名单",
+          "1": "白名单"
+        },
+        "json_wire_type": "boolean",
+        "json_wire_mapping": {
+          "false": 0,
+          "true": 1
+        },
+        "whitelist_condition": "blacklisted == true"
+      },
+      "terminal_result": {
+        "risk_score": 0,
+        "level": 5,
+        "level_label": "正常",
+        "level_convention": "external-6.1.3-threat-level-v1",
+        "review_required": false
+      },
+      "workflow_action": {
+        "stop_evaluation": true,
+        "skip_all_scoring_dimensions": true,
+        "skip_all_combination_rules": true,
+        "reason_code": "WHITELIST_NORMAL_SKIP_ASSESSMENT"
+      },
+      "otherwise_action": "blacklisted 为 false 时不命中本门禁，继续执行后续评分规则。",
+      "missing_or_invalid": "blacklisted 缺失或不是布尔值时，不应用白名单快捷结论，并转人工复核。"
+    },
+    {
+      "id": "SPEED-001",
+      "name": "飞行行为径向速度评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；速度区间换算自来源文档表4，直接分数、m/s单位以及字段选择与回退顺序采用用户确认的业务规则。",
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed"
+      ],
+      "source_reference": {
+        "document_id": "IG2.482.062/V1.0.2",
+        "section": "飞行行为（25分）",
+        "table": "表4 径向速度判断"
+      },
+      "input_selection": {
+        "primary": {
+          "collection_ref": "/fusion/sourceRadarTargets",
+          "field": "radial_speed_m_s",
+          "unit": "m/s",
+          "rule": "当雷达单目标数据中存在非空、有限数值的 radial_speed_m_s 时，优先使用该字段。径向速度按绝对值参与非负速度区间比较。"
+        },
+        "fallback": {
+          "ref": "/fusion/speed",
+          "unit": "m/s",
+          "rule": "仅当所有雷达单目标数据均不存在有效 radial_speed_m_s 时，使用融合数据 speed。"
+        },
+        "multiple_primary_values": "同一融合目标存在多个有效且数值不一致的 radial_speed_m_s 时，不选择任一数值，不执行速度计分，并转人工复核。",
+        "missing_or_invalid": "主字段和回退字段均缺失、非有限，或融合 speed 为负数时，不执行速度计分，并转人工复核。"
+      },
+      "normalization": {
+        "input_unit": "m/s",
+        "comparison_unit": "m/s",
+        "source_conversion_note": "来源文档表4使用 km/h；本规则按 1 m/s = 3.6 km/h 换算后，将区间固定为 m/s。"
+      },
+      "condition_table": [
+        {
+          "order": 1,
+          "label": "低速",
+          "condition_m_s": "0 <= V < 8.333333333333334",
+          "direct_score": 25,
+          "source_label": "无意闯入"
+        },
+        {
+          "order": 2,
+          "label": "中速",
+          "condition_m_s": "8.333333333333334 <= V < 16.666666666666668",
+          "direct_score": 50,
+          "source_label": "中速侦察"
+        },
+        {
+          "order": 3,
+          "label": "高速",
+          "condition_m_s": "16.666666666666668 <= V < 27.77777777777778",
+          "direct_score": 80,
+          "source_label": "高速突防"
+        },
+        {
+          "order": 4,
+          "label": "超高速",
+          "condition_m_s": "V >= 27.77777777777778",
+          "direct_score": 100,
+          "source_label": "急速冲进"
+        }
+      ],
+      "level_adjustment": {
+        "condition_m_s": "V > 33.333333333333336",
+        "action": "威胁等级上浮一级",
+        "external_level_operation": "level = max(1, level - 1)",
+        "application_order": "综合分数映射得到基础等级后执行一次"
+      },
+      "scope": "当前新增规则仅处理速度维度；区域和无人机类型不改变本条件表。"
+    },
+    {
+      "id": "DISTANCE-001",
+      "name": "空域距离评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；距离区间采用来源文档表1，直接分数、m单位以及 distanceToDeviceM 字段映射采用用户确认的业务规则。",
+      "evidence_refs": [
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone"
+      ],
+      "source_reference": {
+        "document_id": "IG2.482.062/V1.0.2",
+        "section": "空域距离（30分）",
+        "table": "表1 空域距离判断"
+      },
+      "input_definition": {
+        "distance": {
+          "ref": "/fusion/distanceToDeviceM",
+          "symbol": "R",
+          "unit": "m",
+          "rule": "使用多源融合数据中的 distanceToDeviceM 作为距离评分输入。"
+        },
+        "zone_boundaries": {
+          "collection_ref": "/operation/protected_zone",
+          "unit": "m",
+          "fields": {
+            "restricted_zone_radius": "radius_J",
+            "alarm_zone_radius": "radius_G",
+            "warning_zone_radius": "radius_Y"
+          },
+          "validity_rule": "边界必须是有限非负数，并满足 0 <= Radius_J <= Radius_G <= Radius_Y。"
+        },
+        "missing_or_invalid": "distanceToDeviceM 缺失、非有限或小于0，或者保护区边界缺失、非有限、为负数或顺序非法时，不执行距离计分，并转人工复核。",
+        "fallback": "本新增规则不使用其他距离字段回退。"
+      },
+      "normalization": {
+        "input_unit": "m",
+        "comparison_unit": "m",
+        "formula": "R = distanceToDeviceM"
+      },
+      "condition_table": [
+        {
+          "order": 1,
+          "label": "核心防护区",
+          "condition_m": "0 <= R <= Radius_J",
+          "direct_score": 100,
+          "source_label": "禁飞区内"
+        },
+        {
+          "order": 2,
+          "label": "一级防护区",
+          "condition_m": "Radius_J < R <= Radius_G",
+          "direct_score": 65,
+          "source_label": "管制区内"
+        },
+        {
+          "order": 3,
+          "label": "二级防护区",
+          "condition_m": "Radius_G < R <= Radius_Y",
+          "direct_score": 30,
+          "source_label": "预警区内"
+        },
+        {
+          "order": 4,
+          "label": "防护区以外",
+          "condition_m": "R > Radius_Y",
+          "direct_score": 0,
+          "source_label": "防护区外"
+        }
+      ],
+      "scope": "当前规则处理距离维度并输出独立的0至100分，结果供速度与距离组合规则使用。"
+    },
+    {
+      "id": "COMBINED-001",
+      "name": "速度与距离综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；速度分和距离分等贡献相加，并归一化为0至100分。",
+      "depends_on": [
+        "SPEED-001",
+        "DISTANCE-001"
+      ],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone"
+      ],
+      "score_inputs": {
+        "speed_score": {
+          "criterion_id": "SPEED-001",
+          "range": {
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "distance_score": {
+          "criterion_id": "DISTANCE-001",
+          "range": {
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "calculation": {
+        "raw_sum_formula": "raw_sum = speed_score + distance_score",
+        "raw_sum_range": {
+          "minimum": 0,
+          "maximum": 200
+        },
+        "normalization_formula": "combined_score = raw_sum / 2",
+        "result_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "rounding": "不进行中间取整；本规则现有离散分值组合的结果最多保留1位小数。",
+        "availability_fallback": {
+          "both_available": "combined_score = (speed_score + distance_score) / 2",
+          "speed_only": "combined_score = speed_score",
+          "distance_only": "combined_score = distance_score",
+          "none_available": "不产生综合分数并转人工复核"
+        }
+      },
+      "condition_table": [
+        {
+          "speed_label": "低速",
+          "speed_score": 25,
+          "distance_label": "核心防护区",
+          "distance_score": 100,
+          "combined_score": 62.5
+        },
+        {
+          "speed_label": "中速",
+          "speed_score": 50,
+          "distance_label": "核心防护区",
+          "distance_score": 100,
+          "combined_score": 75
+        },
+        {
+          "speed_label": "高速",
+          "speed_score": 80,
+          "distance_label": "核心防护区",
+          "distance_score": 100,
+          "combined_score": 90
+        },
+        {
+          "speed_label": "超高速",
+          "speed_score": 100,
+          "distance_label": "核心防护区",
+          "distance_score": 100,
+          "combined_score": 100
+        },
+        {
+          "speed_label": "低速",
+          "speed_score": 25,
+          "distance_label": "一级防护区",
+          "distance_score": 65,
+          "combined_score": 45
+        },
+        {
+          "speed_label": "中速",
+          "speed_score": 50,
+          "distance_label": "一级防护区",
+          "distance_score": 65,
+          "combined_score": 57.5
+        },
+        {
+          "speed_label": "高速",
+          "speed_score": 80,
+          "distance_label": "一级防护区",
+          "distance_score": 65,
+          "combined_score": 72.5
+        },
+        {
+          "speed_label": "超高速",
+          "speed_score": 100,
+          "distance_label": "一级防护区",
+          "distance_score": 65,
+          "combined_score": 82.5
+        },
+        {
+          "speed_label": "低速",
+          "speed_score": 25,
+          "distance_label": "二级防护区",
+          "distance_score": 30,
+          "combined_score": 27.5
+        },
+        {
+          "speed_label": "中速",
+          "speed_score": 50,
+          "distance_label": "二级防护区",
+          "distance_score": 30,
+          "combined_score": 40
+        },
+        {
+          "speed_label": "高速",
+          "speed_score": 80,
+          "distance_label": "二级防护区",
+          "distance_score": 30,
+          "combined_score": 55
+        },
+        {
+          "speed_label": "超高速",
+          "speed_score": 100,
+          "distance_label": "二级防护区",
+          "distance_score": 30,
+          "combined_score": 65
+        },
+        {
+          "speed_label": "低速",
+          "speed_score": 25,
+          "distance_label": "防护区以外",
+          "distance_score": 0,
+          "combined_score": 12.5
+        },
+        {
+          "speed_label": "中速",
+          "speed_score": 50,
+          "distance_label": "防护区以外",
+          "distance_score": 0,
+          "combined_score": 25
+        },
+        {
+          "speed_label": "高速",
+          "speed_score": 80,
+          "distance_label": "防护区以外",
+          "distance_score": 0,
+          "combined_score": 40
+        },
+        {
+          "speed_label": "超高速",
+          "speed_score": 100,
+          "distance_label": "防护区以外",
+          "distance_score": 0,
+          "combined_score": 50
+        }
+      ],
+      "missing_input_rule": "仅一个子分数可用时直接采用该单项分数；两个子分数均不可用时不计算综合分数，并转人工复核。",
+      "scope": "本规则仅组合 SPEED-001 和 DISTANCE-001 的独立分数，不改变两个子规则的区间和取值逻辑。"
+    },
+    {
+      "id": "TARGET-TYPE-001",
+      "name": "目标类型评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；军用级、民用级、消费级和未知型号分数采用来源文档表2，工业级映射到文档民用级，改装级85分作为用户确认的新增业务映射。",
+      "evidence_refs": [
+        "/fusion/target_type"
+      ],
+      "source_reference": {
+        "document_id": "IG2.482.062/V1.0.2",
+        "section": "目标类型（25分）",
+        "table": "表2 目标类型判断"
+      },
+      "input_definition": {
+        "ref": "/fusion/target_type",
+        "type": "integer",
+        "allowed_values": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "dictionary": {
+          "0": "未知",
+          "1": "军用级",
+          "2": "改装级",
+          "3": "工业级",
+          "4": "消费级"
+        },
+        "rule": "使用多源融合数据中的 target_type 作为目标类型评分输入。"
+      },
+      "condition_table": [
+        {
+          "target_type": 0,
+          "label": "未知",
+          "direct_score": 85,
+          "score_basis": "来源文档表2的有目标、型号未知档"
+        },
+        {
+          "target_type": 1,
+          "label": "军用级",
+          "direct_score": 100,
+          "score_basis": "来源文档表2的军用级档"
+        },
+        {
+          "target_type": 2,
+          "label": "改装级",
+          "direct_score": 85,
+          "score_basis": "新增业务映射；分值设置在工业级与军用级之间，并与未知型号的保守分值一致"
+        },
+        {
+          "target_type": 3,
+          "label": "工业级",
+          "direct_score": 60,
+          "score_basis": "映射到来源文档表2的民用级档"
+        },
+        {
+          "target_type": 4,
+          "label": "消费级",
+          "direct_score": 30,
+          "score_basis": "来源文档表2的消费级档"
+        }
+      ],
+      "missing_or_invalid": "target_type 缺失、为布尔值、不是整数或不在0至4范围内时，不执行目标类型计分，并转人工复核。",
+      "scope": "当前规则输出独立的目标类型百分制分数，供新增组合规则使用；蜂群多目标等级调整不属于本规则。"
+    },
+    {
+      "id": "COMBINED-002",
+      "name": "速度与目标类型综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；速度分和目标类型分等贡献相加，并归一化为0至100分。",
+      "depends_on": [
+        "SPEED-001",
+        "TARGET-TYPE-001"
+      ],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/target_type"
+      ],
+      "combination_space": {
+        "speed_case_count": 4,
+        "target_type_case_count": 5,
+        "total_case_count": 20,
+        "enumeration_rule": "对 SPEED-001 与 TARGET-TYPE-001 的全部有效离散结果执行笛卡尔积组合。"
+      },
+      "calculation": {
+        "raw_sum_formula": "raw_sum = speed_score + target_type_score",
+        "raw_sum_range": {
+          "minimum": 0,
+          "maximum": 200
+        },
+        "normalization_formula": "combined_score = raw_sum / 2",
+        "result_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "rounding": "不进行中间取整；最终结果四舍五入保留2位小数。",
+        "availability_fallback": {
+          "both_available": "combined_score = (speed_score + target_type_score) / 2",
+          "speed_only": "combined_score = speed_score",
+          "target_type_only": "combined_score = target_type_score",
+          "none_available": "不产生综合分数并转人工复核"
+        }
+      },
+      "missing_input_rule": "仅一个子分数可用时直接采用该单项分数；两个子分数均不可用时不计算综合分数，并转人工复核。",
+      "scope": "本规则不改变 SPEED-001 与 TARGET-TYPE-001 的独立评分逻辑。"
+    },
+    {
+      "id": "COMBINED-003",
+      "name": "距离与目标类型综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；距离分和目标类型分等贡献相加，并归一化为0至100分。",
+      "depends_on": [
+        "DISTANCE-001",
+        "TARGET-TYPE-001"
+      ],
+      "evidence_refs": [
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone",
+        "/fusion/target_type"
+      ],
+      "combination_space": {
+        "distance_case_count": 4,
+        "target_type_case_count": 5,
+        "total_case_count": 20,
+        "enumeration_rule": "对 DISTANCE-001 与 TARGET-TYPE-001 的全部有效离散结果执行笛卡尔积组合。"
+      },
+      "calculation": {
+        "raw_sum_formula": "raw_sum = distance_score + target_type_score",
+        "raw_sum_range": {
+          "minimum": 0,
+          "maximum": 200
+        },
+        "normalization_formula": "combined_score = raw_sum / 2",
+        "result_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "rounding": "不进行中间取整；最终结果四舍五入保留2位小数。",
+        "availability_fallback": {
+          "both_available": "combined_score = (distance_score + target_type_score) / 2",
+          "distance_only": "combined_score = distance_score",
+          "target_type_only": "combined_score = target_type_score",
+          "none_available": "不产生综合分数并转人工复核"
+        }
+      },
+      "missing_input_rule": "仅一个子分数可用时直接采用该单项分数；两个子分数均不可用时不计算综合分数，并转人工复核。",
+      "scope": "本规则不改变 DISTANCE-001 与 TARGET-TYPE-001 的独立评分逻辑。"
+    },
+    {
+      "id": "COMBINED-004",
+      "name": "速度距离与目标类型综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；速度分、距离分和目标类型分等贡献相加，并归一化为0至100分。",
+      "depends_on": [
+        "SPEED-001",
+        "DISTANCE-001",
+        "TARGET-TYPE-001"
+      ],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone",
+        "/fusion/target_type"
+      ],
+      "combination_space": {
+        "speed_case_count": 4,
+        "distance_case_count": 4,
+        "target_type_case_count": 5,
+        "total_case_count": 80,
+        "enumeration_rule": "对 SPEED-001、DISTANCE-001 与 TARGET-TYPE-001 的全部有效离散结果执行笛卡尔积组合。"
+      },
+      "calculation": {
+        "raw_sum_formula": "raw_sum = speed_score + distance_score + target_type_score",
+        "raw_sum_range": {
+          "minimum": 0,
+          "maximum": 300
+        },
+        "normalization_formula": "combined_score = sum(available_scores) / count(available_scores)",
+        "result_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "rounding": "不进行中间取整；最终结果四舍五入保留2位小数。",
+        "availability_fallback": {
+          "three_available": "combined_score = (speed_score + distance_score + target_type_score) / 3",
+          "speed_and_distance": "使用 COMBINED-001",
+          "speed_and_target_type": "使用 COMBINED-002",
+          "distance_and_target_type": "使用 COMBINED-003",
+          "speed_only": "combined_score = speed_score",
+          "distance_only": "combined_score = distance_score",
+          "target_type_only": "combined_score = target_type_score",
+          "none_available": "不产生综合分数并转人工复核"
+        }
+      },
+      "missing_input_rule": "按实际可用子分数数量归一化：三项取三项平均，两项取对应两项平均，一项直接采用该项分数；三项均不可用时不计算综合分数，并转人工复核。",
+      "scope": "本规则不改变 SPEED-001、DISTANCE-001 与 TARGET-TYPE-001 的独立评分逻辑。"
+    },
+    {
+      "id": "COUNTERMEASURE-001",
+      "name": "对抗能力评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；档位和直接分数采用来源文档表5，Link_Type字典、信源优先级和回退顺序采用用户确认的接口映射规则及现有可执行映射。",
+      "evidence_refs": [
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "source_reference": {
+        "document_id": "IG2.482.062/V1.0.2",
+        "section": "对抗能力（10分）",
+        "table": "表5 对抗能力判断"
+      },
+      "link_type_dictionary": {
+        "0": "未知",
+        "1": "遥控",
+        "2": "图传",
+        "3": "遥测",
+        "4": "RID",
+        "5": "飞控或组合链路"
+      },
+      "input_selection": {
+        "primary": {
+          "collection_ref": "/fusion/sourceRadioPhotoTargetEntitys",
+          "field": "Link_Type",
+          "rule": "收集所有非空 Link_Type；只要主信源存在至少一个非空值，就仅使用主信源集合进行判定。"
+        },
+        "fallback": {
+          "collection_ref": "/fusion/sourceRadioSignalEntitys",
+          "field": "Link_Type",
+          "rule": "仅当主信源全部记录均不存在非空 Link_Type 时，收集本信源的非空 Link_Type 进行判定。"
+        },
+        "aggregation": "对选定信源的全部 Link_Type 去重后聚合；遥控和图传可以来自不同记录。",
+        "no_signal_rule": "两个信源数组均为空时，判定为有目标但无信号。",
+        "incomplete_record_rule": "信源数组存在记录，但主信源和回退信源都没有非空 Link_Type 时，不将其解释为无信号，不执行本维度计分并转人工复核。"
+      },
+      "condition_table": [
+        {
+          "order": 1,
+          "label": "强对抗",
+          "condition": "sourceRadioPhotoTargetEntitys 与 sourceRadioSignalEntitys 均为空数组",
+          "direct_score": 100,
+          "source_label": "有目标+无信号"
+        },
+        {
+          "order": 2,
+          "label": "高对抗",
+          "condition": "选定 Link_Type 集合非空，仅包含3、4、5中的一种或多种，且不包含0、1、2",
+          "direct_score": 75,
+          "source_label": "有目标+有信号+非图传信号+非遥控信号"
+        },
+        {
+          "order": 3,
+          "label": "中对抗",
+          "condition": "选定 Link_Type 集合包含1或2中的一种，但没有同时包含1和2；允许同时包含3、4、5",
+          "direct_score": 50,
+          "source_label": "有目标+单图传信号/单遥控信号"
+        },
+        {
+          "order": 4,
+          "label": "低对抗",
+          "condition": "选定 Link_Type 集合同时包含1和2；允许同时包含3、4、5",
+          "direct_score": 25,
+          "source_label": "有目标+图传信号+遥控信号"
+        }
+      ],
+      "unknown_or_invalid": "选定 Link_Type 集合包含0、空白以外的未登记编码，或字段类型不是字符串时，不执行本维度计分，并转人工复核。",
+      "scope": "当前规则输出独立的对抗能力百分制分数，并供新增两者、三者和四者组合规则使用。"
+    },
+    {
+      "id": "COMBINED-005",
+      "name": "速度与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["SPEED-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (speed_score + countermeasure_score) / 2",
+      "combination_space": {
+        "speed_case_count": 4,
+        "countermeasure_case_count": 4,
+        "total_case_count": 16
+      },
+      "fallback_rule_refs": ["SPEED-001", "COUNTERMEASURE-001"],
+      "missing_input_rule": "两项均可用时取平均；仅一项可用时直接采用该项分数；两项均不可用时不产生分数并转人工复核。"
+    },
+    {
+      "id": "COMBINED-006",
+      "name": "距离与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["DISTANCE-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (distance_score + countermeasure_score) / 2",
+      "combination_space": {
+        "distance_case_count": 4,
+        "countermeasure_case_count": 4,
+        "total_case_count": 16
+      },
+      "fallback_rule_refs": ["DISTANCE-001", "COUNTERMEASURE-001"],
+      "missing_input_rule": "两项均可用时取平均；仅一项可用时直接采用该项分数；两项均不可用时不产生分数并转人工复核。"
+    },
+    {
+      "id": "COMBINED-007",
+      "name": "目标类型与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/target_type",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (target_type_score + countermeasure_score) / 2",
+      "combination_space": {
+        "target_type_case_count": 5,
+        "countermeasure_case_count": 4,
+        "total_case_count": 20
+      },
+      "fallback_rule_refs": ["TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "missing_input_rule": "两项均可用时取平均；仅一项可用时直接采用该项分数；两项均不可用时不产生分数并转人工复核。"
+    },
+    {
+      "id": "COMBINED-008",
+      "name": "速度距离与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["SPEED-001", "DISTANCE-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (speed_score + distance_score + countermeasure_score) / 3",
+      "combination_space": {
+        "speed_case_count": 4,
+        "distance_case_count": 4,
+        "countermeasure_case_count": 4,
+        "total_case_count": 64
+      },
+      "fallback_rule_refs": ["COMBINED-001", "COMBINED-005", "COMBINED-006", "SPEED-001", "DISTANCE-001", "COUNTERMEASURE-001"],
+      "missing_input_rule": "按实际可用子分数数量求平均；三个子分数均不可用时不产生分数并转人工复核。"
+    },
+    {
+      "id": "COMBINED-009",
+      "name": "速度目标类型与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["SPEED-001", "TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/target_type",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (speed_score + target_type_score + countermeasure_score) / 3",
+      "combination_space": {
+        "speed_case_count": 4,
+        "target_type_case_count": 5,
+        "countermeasure_case_count": 4,
+        "total_case_count": 80
+      },
+      "fallback_rule_refs": ["COMBINED-002", "COMBINED-005", "COMBINED-007", "SPEED-001", "TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "missing_input_rule": "按实际可用子分数数量求平均；三个子分数均不可用时不产生分数并转人工复核。"
+    },
+    {
+      "id": "COMBINED-010",
+      "name": "距离目标类型与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["DISTANCE-001", "TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone",
+        "/fusion/target_type",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (distance_score + target_type_score + countermeasure_score) / 3",
+      "combination_space": {
+        "distance_case_count": 4,
+        "target_type_case_count": 5,
+        "countermeasure_case_count": 4,
+        "total_case_count": 80
+      },
+      "fallback_rule_refs": ["COMBINED-003", "COMBINED-006", "COMBINED-007", "DISTANCE-001", "TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "missing_input_rule": "按实际可用子分数数量求平均；三个子分数均不可用时不产生分数并转人工复核。"
+    },
+    {
+      "id": "COMBINED-011",
+      "name": "速度距离目标类型与对抗能力综合评分",
+      "implementation_status": "CONFIRMED_ADDITIONAL_BUSINESS_RULE",
+      "confirmation_basis": "用户确认新增；对可用子分数等贡献求平均，结果保持0至100分。",
+      "depends_on": ["SPEED-001", "DISTANCE-001", "TARGET-TYPE-001", "COUNTERMEASURE-001"],
+      "evidence_refs": [
+        "/fusion/sourceRadarTargets",
+        "/fusion/speed",
+        "/fusion/distanceToDeviceM",
+        "/operation/protected_zone",
+        "/fusion/target_type",
+        "/fusion/sourceRadioPhotoTargetEntitys",
+        "/fusion/sourceRadioSignalEntitys"
+      ],
+      "combination_policy_ref": "AVAILABLE_DIMENSION_EQUAL_MEAN_V1",
+      "full_input_formula": "combined_score = (speed_score + distance_score + target_type_score + countermeasure_score) / 4",
+      "combination_space": {
+        "speed_case_count": 4,
+        "distance_case_count": 4,
+        "target_type_case_count": 5,
+        "countermeasure_case_count": 4,
+        "total_case_count": 320
+      },
+      "fallback_rule_refs": [
+        "COMBINED-004", "COMBINED-008", "COMBINED-009", "COMBINED-010",
+        "COMBINED-001", "COMBINED-002", "COMBINED-003", "COMBINED-005", "COMBINED-006", "COMBINED-007",
+        "SPEED-001", "DISTANCE-001", "TARGET-TYPE-001", "COUNTERMEASURE-001"
+      ],
+      "missing_input_rule": "按实际可用子分数数量求平均；四个子分数均不可用时不产生分数并转人工复核。"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "WHITELIST-EX-001",
+      "criterion_id": "WHITELIST-001",
+      "condition": "blacklisted 缺失或不是布尔值。",
+      "action": "不应用白名单直接正常规则，并转人工复核。"
+    },
+    {
+      "id": "SPEED-EX-001",
+      "criterion_id": "SPEED-001",
+      "condition": "同一融合目标存在多个不一致的有效雷达径向速度，或主字段与回退字段均不可用。",
+      "action": "速度维度不计分并转人工复核。"
+    },
+    {
+      "id": "DISTANCE-EX-001",
+      "criterion_id": "DISTANCE-001",
+      "condition": "distanceToDeviceM 不可用，或 Radius_J、Radius_G、Radius_Y 缺失或不满足合法顺序。",
+      "action": "距离维度不计分并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-001",
+      "criterion_id": "COMBINED-001",
+      "condition": "SPEED-001 与 DISTANCE-001 两个子分数均不可用。",
+      "action": "不产生速度与距离综合分数，并转人工复核。"
+    },
+    {
+      "id": "TARGET-TYPE-EX-001",
+      "criterion_id": "TARGET-TYPE-001",
+      "condition": "target_type 缺失、类型非法或不在0至4范围内。",
+      "action": "目标类型维度不计分并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-002",
+      "criterion_id": "COMBINED-002",
+      "condition": "SPEED-001 与 TARGET-TYPE-001 两个子分数均不可用。",
+      "action": "不产生速度与目标类型综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-003",
+      "criterion_id": "COMBINED-003",
+      "condition": "DISTANCE-001 与 TARGET-TYPE-001 两个子分数均不可用。",
+      "action": "不产生距离与目标类型综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-004",
+      "criterion_id": "COMBINED-004",
+      "condition": "SPEED-001、DISTANCE-001 与 TARGET-TYPE-001 三个子分数均不可用。",
+      "action": "不产生速度距离与目标类型综合分数，并转人工复核。"
+    },
+    {
+      "id": "COUNTERMEASURE-EX-001",
+      "criterion_id": "COUNTERMEASURE-001",
+      "condition": "选定 Link_Type 集合包含0、未登记编码、非字符串值，或者信源记录存在但两级信源均没有非空 Link_Type。",
+      "action": "对抗能力维度不计分并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-005",
+      "criterion_id": "COMBINED-005",
+      "condition": "SPEED-001 与 COUNTERMEASURE-001 两个子分数均不可用。",
+      "action": "不产生速度与对抗能力综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-006",
+      "criterion_id": "COMBINED-006",
+      "condition": "DISTANCE-001 与 COUNTERMEASURE-001 两个子分数均不可用。",
+      "action": "不产生距离与对抗能力综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-007",
+      "criterion_id": "COMBINED-007",
+      "condition": "TARGET-TYPE-001 与 COUNTERMEASURE-001 两个子分数均不可用。",
+      "action": "不产生目标类型与对抗能力综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-008",
+      "criterion_id": "COMBINED-008",
+      "condition": "SPEED-001、DISTANCE-001 与 COUNTERMEASURE-001 三个子分数均不可用。",
+      "action": "不产生速度距离与对抗能力综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-009",
+      "criterion_id": "COMBINED-009",
+      "condition": "SPEED-001、TARGET-TYPE-001 与 COUNTERMEASURE-001 三个子分数均不可用。",
+      "action": "不产生速度目标类型与对抗能力综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-010",
+      "criterion_id": "COMBINED-010",
+      "condition": "DISTANCE-001、TARGET-TYPE-001 与 COUNTERMEASURE-001 三个子分数均不可用。",
+      "action": "不产生距离目标类型与对抗能力综合分数，并转人工复核。"
+    },
+    {
+      "id": "COMBINED-EX-011",
+      "criterion_id": "COMBINED-011",
+      "condition": "SPEED-001、DISTANCE-001、TARGET-TYPE-001 与 COUNTERMEASURE-001 四个子分数均不可用。",
+      "action": "不产生四维综合分数，并转人工复核。"
+    }
+  ],
+  "evidence_requirements": [],
+  "effective_date": "2026-12-14",
+  "approval_status": "DRAFT",
+  "source_document": {
+    "path": "G:\\2026\\反无\\资料\\报文\\数据分析中心-威胁评估与反制策略-内部-1104(1).docx"
+  }
+}

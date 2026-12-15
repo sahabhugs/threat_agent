@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Recorded-run ablation comparison plan v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "reference_run", "varying_features", "runs"],
+  "properties": {
+    "schema_version": {"const": "ablation-plan-v1"},
+    "reference_run": {"type": "string", "pattern": "\\S"},
+    "varying_features": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"enum": ["history", "rag", "scoring_standard", "verification"]}
+    },
+    "runs": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "report_file", "features"],
+        "properties": {
+          "name": {"type": "string", "pattern": "\\S"},
+          "report_file": {"type": "string", "pattern": "\\S"},
+          "features": {
+            "type": "object", "additionalProperties": false,
+            "required": ["history", "rag", "scoring_standard", "verification"],
+            "properties": {
+              "history": {"type": "boolean"}, "rag": {"type": "boolean"},
+              "scoring_standard": {"type": "boolean"}, "verification": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

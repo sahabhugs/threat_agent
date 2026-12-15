@@ -22,4 +22,4 @@ full = [
 ]
 
 [tool.setuptools]
-packages = ["threat_agent", "datasets"]
+packages = ["threat_agent", "threat_agent.annotation", "datasets"]

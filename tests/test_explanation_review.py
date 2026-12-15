@@ -21,7 +21,8 @@ class ExplanationReviewIntegrationTest(unittest.TestCase):
     def test_review_is_explicitly_disabled_by_default(self):
         result = self.service().assess(FUSION)
         self.assertEqual(result.get('auxiliary_review', {}).get('status'), 'DISABLED')
-        self.assertEqual(result['status'], 'ASSESSED')
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
         self.assertEqual(result['conclusion_verification']['status'], 'UNVERIFIABLE')
 
     def reviewer(self, reply=None, failure=False):
@@ -52,7 +53,8 @@ class ExplanationReviewIntegrationTest(unittest.TestCase):
     def test_auxiliary_support_is_not_a_certificate_for_the_conclusion(self):
         reviewer = self.reviewer({'verdict': 'SUPPORTED', 'findings': []})
         result = self.service(explanation_reviewer=reviewer).assess(FUSION)
-        self.assertEqual(result['status'], 'ASSESSED')
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
         self.assertEqual(result['auxiliary_review']['status'], 'SUPPORTED')
         self.assertIs(result['auxiliary_review']['authoritative'], False)
         self.assertEqual(result['conclusion_verification']['status'], 'UNVERIFIABLE')

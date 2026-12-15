@@ -1,0 +1,29 @@
+ARG BASE_IMAGE=agent-service-deps:offline-20261119
+FROM ${BASE_IMAGE}
+
+WORKDIR /app
+
+LABEL org.opencontainers.image.title="counter-uav-threat-agent" \
+      org.opencontainers.image.version="0.1.0-20261204" \
+      org.opencontainers.image.description="Independent threat assessment Agent with bundled runtime configuration"
+
+RUN rm -rf /app/threat_agent /app/datasets /app/contracts /app/config \
+    && install -d -m 700 /var/lib/counteruav-agent \
+    && install -d -m 755 /app/config
+
+COPY pyproject.toml /app/
+COPY threat_agent /app/threat_agent
+COPY datasets /app/datasets
+COPY contracts /app/contracts
+COPY docs/scoring_standards /app/config/scoring_standards
+COPY .env.example /app/config/agent.env.example
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    AGENT_DB_PATH=/var/lib/counteruav-agent/shadow.db \
+    AGENT_DEBUG_DB_PATH=/var/lib/counteruav-agent/debug.db
+
+VOLUME ["/var/lib/counteruav-agent"]
+EXPOSE 8090
+
+CMD ["python", "-m", "threat_agent.api"]

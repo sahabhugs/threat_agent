@@ -14,6 +14,11 @@ from .levels import LEVEL_CONVENTION
 
 SUMMARY_VERSION = 'trajectory-keyframes-v1'
 EMBEDDING_VERSION = 'behavior-vector-v1'
+CASE_POLICY_VERSION = 'standard-aware-cases-v1'
+INCLUDED_CASE_STATUSES = frozenset({
+    'MATCHED_CONTENT', 'MATCHED_VERSION_CONTENT_UNVERIFIED',
+    'STANDARD_UNKNOWN', 'CURRENT_STANDARD_UNAVAILABLE',
+})
 NUMERIC_FIELDS = ('speed', 'heading', 'altitudeM', 'latitude', 'longitude',
                   'horizontalRangeM', 'distanceToDeviceM')
 _SAFE_TOKEN = re.compile(r'[A-Za-z0-9_.:/-]{1,100}\Z')
@@ -317,7 +322,8 @@ def validate_confirmed_case(case):
     required = {'case_id', 'behavior_summary', 'situation_features',
                 'confirmed_target_type', 'confirmed_threat_level',
                 'level_convention', 'confirmation'}
-    if not isinstance(case, dict) or set(case) != required:
+    if (not isinstance(case, dict) or not required <= set(case)
+            or set(case) - required - {'scoring_standard'}):
         raise ValueError('confirmed case fields are invalid')
     if (not isinstance(case['case_id'], str)
             or not _SAFE_TOKEN.fullmatch(case['case_id'])):
@@ -340,11 +346,100 @@ def validate_confirmed_case(case):
             or confirmation['confirmed_at_ms'] <= 0):
         raise ValueError('confirmation provenance is invalid')
     clean = copy.deepcopy(case)
+    clean['scoring_standard'] = validate_case_standard(case.get('scoring_standard'))
     clean['behavior_summary'] = validate_trajectory_summary(case['behavior_summary'])
     clean['situation_features'] = _validated_features(case['situation_features'])
     if len(json.dumps(clean, ensure_ascii=False, allow_nan=False)) > 16_384:
         raise ValueError('confirmed case is too large')
     return clean
+
+
+def validate_case_standard(reference):
+    """A missing legacy identity stays unknown."""
+    if reference is None:
+        return None
+    if (not isinstance(reference, dict)
+            or not {'standard_id', 'version'} <= set(reference)
+            or set(reference) - {'standard_id', 'version'}
+            or any(not isinstance(reference[key], str) or not reference[key].strip()
+                   for key in ('standard_id', 'version'))):
+        raise ValueError('case scoring standard identity is invalid')
+    try:
+        for key in ('standard_id', 'version'):
+            reference[key].encode('utf-8')
+    except UnicodeError as exc:
+        raise ValueError('case scoring standard identity must be valid UTF-8') from exc
+    return {'standard_id': reference['standard_id'], 'version': reference['version']}
+
+
+def active_standard_reference(context):
+    if context is None:
+        return None
+    if not isinstance(context, dict) or context.get('status') not in ('AVAILABLE', 'UNAVAILABLE'):
+        raise ValueError('case retrieval standard context is invalid')
+    if context['status'] == 'UNAVAILABLE':
+        return None
+    return validate_case_standard({key: context.get(key)
+                                   for key in ('standard_id', 'version')})
+
+
+def case_standard_compatibility(case, standard_context=None):
+    reference = validate_case_standard(case.get('scoring_standard'))
+    active = active_standard_reference(standard_context)
+    if reference is None:
+        return 'STANDARD_UNKNOWN' if active is None else 'STANDARD_IDENTITY_MISSING'
+    if active is None:
+        return 'CURRENT_STANDARD_UNAVAILABLE'
+    if reference['standard_id'] != active['standard_id']:
+        return 'STANDARD_ID_MISMATCH'
+    if reference['version'] != active['version']:
+        return 'STANDARD_VERSION_MISMATCH'
+    return 'MATCHED_VERSION_CONTENT_UNVERIFIED'
+
+
+def case_retrieval_policy(standard_context=None):
+    active = active_standard_reference(standard_context)
+    return {'version': CASE_POLICY_VERSION, 'top_k': 3, 'similarity': 'cosine',
+            'embedding': EMBEDDING_VERSION,
+            'standard_mode': 'MATCH_CURRENT_STANDARD' if active is not None else 'BACKGROUND_ONLY',
+            'matching_fields': ['standard_id', 'version']}
+
+
+def build_case_context(cases, standard_context=None):
+    """Shared model projection and audit selection; never trust stored compatibility labels."""
+    policy = case_retrieval_policy(standard_context)
+    selected, audit = [], []
+    if not isinstance(cases, (list, tuple)):
+        return None, audit
+    # Public retrieval has a limit of ten; prompt context always has at most three.
+    for raw_case in cases[:10]:
+        try:
+            similarity = raw_case.get('similarity')
+            if not _number(similarity) or not -1.0 <= similarity <= 1.0:
+                continue
+            case = validate_confirmed_case({key: value for key, value in raw_case.items()
+                                           if key not in ('similarity', 'standard_compatibility')})
+            compatibility = case_standard_compatibility(case, standard_context)
+            if compatibility not in INCLUDED_CASE_STATUSES:
+                continue
+        except (AttributeError, OverflowError, TypeError, ValueError):
+            continue
+        reference_id = 'case-{}'.format(len(selected) + 1)
+        selected.append({
+            'reference_id': reference_id, 'similarity': similarity,
+            'behavior_summary': case['behavior_summary'],
+            'situation_features': case['situation_features'],
+            'confirmed_target_type': case['confirmed_target_type'],
+            'confirmed_threat_level': case['confirmed_threat_level'],
+            'scoring_standard': case['scoring_standard'],
+            'standard_compatibility': compatibility,
+        })
+        audit.append({'reference_id': reference_id, 'case_id': case['case_id'],
+                      'similarity': similarity, 'scoring_standard': case['scoring_standard'],
+                      'standard_compatibility': compatibility})
+        if len(selected) == 3:
+            break
+    return ({'retrieved_cases': selected, 'retrieval_policy': policy} if selected else None), audit
 
 
 def valid_embedding(value):

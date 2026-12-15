@@ -236,7 +236,14 @@ class RagAssessmentIntegrationTest(unittest.TestCase):
                 'situation_features': {'zone': 'civilian'},
                 'confirmed_target_type': 'UAV',
                 'confirmed_threat_level': 2,
+                'scoring_standard': None,
+                'standard_compatibility': 'STANDARD_UNKNOWN',
             } for index in range(1, 4)],
+            'retrieval_policy': {
+                'version': 'standard-aware-cases-v1', 'top_k': 3, 'similarity': 'cosine',
+                'embedding': 'behavior-vector-v1', 'standard_mode': 'BACKGROUND_ONLY',
+                'matching_fields': ['standard_id', 'version'],
+            },
         }})
 
     def test_prompt_builder_discards_unvalidated_direct_rag_context(self):

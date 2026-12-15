@@ -1,7 +1,6 @@
 """Runtime assembly shared by the HTTP and Kafka entry points."""
 import logging
 import os
-import threading
 from pathlib import Path
 
 from .core import AssessmentService
@@ -9,40 +8,29 @@ from .evidence import evidence_policy_from_env
 from .explanation_review import create_explanation_reviewer_from_env
 from .local_paths import local_path
 from .model import create_model_from_env
+from .scoring_standard_loader import scoring_standard_from_env
 from .pipeline import DurablePipeline
+from .routing import KafkaRouting
 from .sandbox import ERROR_TOPIC, INPUT_TOPICS, RESULT_TOPIC
 from .storage import SQLiteStore
 
 
-_RETENTION_MS = 24 * 60 * 60 * 1000
-_LOG = logging.getLogger(__name__)
+def configure_runtime_logging():
+    logging.basicConfig()
+    logger = logging.getLogger('threat_agent')
+    if logger.level == logging.NOTSET:
+        logger.setLevel(logging.INFO)
 
 
 class Runtime:
-    def __init__(self, store, model, service, pipeline):
+    def __init__(self, store, model, service, pipeline, *, role='shadow'):
         self.store = store
         self.model = model
         self.service = service
         self.pipeline = pipeline
-        self._stop = threading.Event()
-        self._purge()
-        self._maintenance = threading.Thread(target=self._expire_records, daemon=True)
-        self._maintenance.start()
-
-    def _expire_records(self):
-        while not self._stop.wait(60):
-            try:
-                self._purge()
-            except Exception:
-                _LOG.error('Sandbox data cleanup failed')
-
-    def _purge(self):
-        if not self.pipeline.purge_expired():
-            _LOG.warning('Sandbox database WAL checkpoint was busy')
+        self.role = role
 
     def close(self):
-        self._stop.set()
-        self._maintenance.join()
         self.store.close()
 
 
@@ -80,23 +68,34 @@ def _fixtures_only_from_env():
     raise ValueError('AGENT_FIXTURES_ONLY must be true or false')
 
 
-def build_runtime(*, role='shadow', model=None):
+def build_runtime(*, role='shadow', model=None, routing=None):
     fixtures_only = _fixtures_only_from_env()
-    store = SQLiteStore(_store_path(role), role=role, retention_ms=_RETENTION_MS)
+    if routing is not None and not isinstance(routing, KafkaRouting):
+        raise TypeError('routing must be a KafkaRouting instance')
+    if role != 'shadow' and routing is not None:
+        raise ValueError('explicit Kafka routing is only valid for the shadow runtime role')
+    scoring_standard = scoring_standard_from_env()
+    store = SQLiteStore(_store_path(role), role=role)
     try:
         if model is None:
             model = create_model_from_env()
         service = AssessmentService(store, model,
                                     explanation_reviewer=create_explanation_reviewer_from_env(),
-                                    evidence_policy=evidence_policy_from_env())
+                                    evidence_policy=evidence_policy_from_env(),
+                                    scoring_standard=scoring_standard)
+        result_topic = routing.result_topic if routing else RESULT_TOPIC
+        error_topic = routing.error_topic if routing else ERROR_TOPIC
+        input_topics = routing.input_topics if routing else INPUT_TOPICS
+        publish_mode = routing.publish_mode if routing else 'shadow'
         pipeline = DurablePipeline(
             store, service,
-            result_topic='agent.debug.threat-results.v1' if role == 'debug' else RESULT_TOPIC,
-            error_topic='agent.debug.errors.v1' if role == 'debug' else ERROR_TOPIC,
-            input_topics=INPUT_TOPICS if role == 'shadow' else None,
+            result_topic='agent.debug.threat-results.v1' if role == 'debug' else result_topic,
+            error_topic='agent.debug.errors.v1' if role == 'debug' else error_topic,
+            input_topics=input_topics if role == 'shadow' else None,
             fixtures_only=fixtures_only,
+            publish_mode=publish_mode,
         )
-        return Runtime(store, model, service, pipeline)
+        return Runtime(store, model, service, pipeline, role=role)
     except Exception:
         store.close()
         raise

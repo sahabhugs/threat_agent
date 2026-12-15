@@ -1,6 +1,5 @@
 """Deterministic, dependency-free training for threat-level evaluation data."""
 import json
-import hashlib
 import math
 import os
 import random
@@ -385,10 +384,6 @@ def _write_partition(path, examples):
             handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + '\n')
 
 
-def _sha256_bytes(content):
-    return hashlib.sha256(content).hexdigest()
-
-
 def _publish_directory(staged, output_dir):
     output_dir = Path(output_dir)
     backup = output_dir.with_name(f'.{output_dir.name}.backup-{uuid.uuid4().hex}')
@@ -419,9 +414,7 @@ def train_and_write_artifacts(input_path, response_path, output_dir, seed=612):
     split_sizes = {name: len(rows) for name, rows in partitions.items()}
     sources = {
         'input_file': Path(input_path).name,
-        'input_sha256': _sha256_bytes(input_bytes),
         'response_file': Path(response_path).name,
-        'response_sha256': _sha256_bytes(response_bytes),
     }
     model_document = model.to_dict()
     model_document['training'] = {

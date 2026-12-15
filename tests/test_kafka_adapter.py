@@ -10,7 +10,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from threat_agent.kafka_app import publish_pending, serve
+from threat_agent.kafka_app import _default_shadow_routing, _flush_outbox, publish_pending, serve
+from threat_agent.routing import KafkaRouting
 from threat_agent.storage import SQLiteStore
 
 
@@ -23,6 +24,100 @@ class FakeProducer:
 
 
 class KafkaAdapterTest(unittest.TestCase):
+    def test_business_result_is_published_without_shadow_envelope(self):
+        routing = KafkaRouting(
+            publish_mode='business', bootstrap_servers='kafka01:9092',
+            input_topics={'fusion': 'MultiSrcFusData', 'operation': 'OperationalElements'},
+            result_topic='threatResult', error_topic='agent.threat.errors.v1',
+            group_id='counteruav-agent-threat-v1', allowed_hosts=frozenset({'kafka01'}),
+        )
+        with closing(SQLiteStore(':memory:')) as store:
+            item, _ = store.ingest('fusion', 'MultiSrcFusData', 2, 4, 1000, b'{}')
+            body = json.dumps({
+                'target_id': 'T-1', 'sendTime': 2000,
+                'threatAssessment': [{
+                    'level': '2', 'score': 75.25,
+                    'assess_reasoning': '目标接近核心防护区',
+                }],
+            }).encode()
+            headers = [
+                ['agent-message-id', 'stable-id'],
+                ['agent-assessment-status', 'REQUIRES_REVIEW'],
+                ['agent-review-required', 'true'],
+                ['source-topic', 'MultiSrcFusData'],
+                ['source-partition', '2'], ['source-offset', '4'],
+            ]
+            store.finish_with_outbox(item['inbox_id'], 'DONE', {
+                'output_id': 'stable-id', 'topic': 'threatResult',
+                'key': b'T-1', 'body': body, 'headers': headers,
+            })
+            producer = FakeProducer()
+
+            asyncio.run(publish_pending(store, producer, routing=routing))
+
+        topic, published_body, key, published_headers = producer.sent[0]
+        self.assertEqual(topic, 'threatResult')
+        self.assertEqual(key, b'T-1')
+        self.assertEqual(json.loads(published_body), json.loads(body))
+        self.assertIn(('agent-review-required', b'true'), published_headers)
+
+    def test_business_result_missing_review_header_is_blocked(self):
+        routing = KafkaRouting(
+            publish_mode='business', bootstrap_servers='kafka01:9092',
+            input_topics={'fusion': 'MultiSrcFusData', 'operation': 'OperationalElements'},
+            result_topic='threatResult', error_topic='agent.threat.errors.v1',
+            group_id='counteruav-agent-threat-v1', allowed_hosts=frozenset({'kafka01'}),
+        )
+        with closing(SQLiteStore(':memory:')) as store:
+            item, _ = store.ingest('fusion', 'MultiSrcFusData', 0, 1, 1000, b'{}')
+            store.finish_with_outbox(item['inbox_id'], 'DONE', {
+                'output_id': 'id', 'topic': 'threatResult', 'key': b'T-1',
+                'body': json.dumps({
+                    'target_id': 'T-1', 'sendTime': 2000,
+                    'threatAssessment': [{'level': '2', 'score': 75,
+                                          'assess_reasoning': '理由'}],
+                }).encode(),
+                'headers': [['agent-message-id', 'id']],
+            })
+            producer = FakeProducer()
+
+            asyncio.run(publish_pending(store, producer, routing=routing))
+            self.assertEqual(store.db.execute("SELECT state FROM outbox").fetchone()[0], 'QUARANTINED')
+
+        self.assertEqual(producer.sent, [])
+
+    def test_business_result_requires_matching_stable_id_header(self):
+        routing = KafkaRouting(
+            publish_mode='business', bootstrap_servers='kafka01:9092',
+            input_topics={'fusion': 'MultiSrcFusData', 'operation': 'OperationalElements'},
+            result_topic='threatResult', error_topic='agent.threat.errors.v1',
+            group_id='counteruav-agent-threat-v1', allowed_hosts=frozenset({'kafka01'}),
+        )
+        with closing(SQLiteStore(':memory:')) as store:
+            item, _ = store.ingest('fusion', 'MultiSrcFusData', 2, 4, 1000, b'{}')
+            store.finish_with_outbox(item['inbox_id'], 'DONE', {
+                'output_id': 'stable-id', 'topic': 'threatResult', 'key': b'T-1',
+                'body': json.dumps({
+                    'target_id': 'T-1', 'sendTime': 2000,
+                    'threatAssessment': [{
+                        'level': '2', 'score': 75,
+                        'assess_reasoning': '理由',
+                    }],
+                }).encode(),
+                'headers': [
+                    ['agent-message-id', 'wrong-id'],
+                    ['agent-assessment-status', 'ASSESSED'],
+                    ['agent-review-required', 'false'],
+                    ['source-topic', 'MultiSrcFusData'],
+                    ['source-partition', '2'], ['source-offset', '4'],
+                ],
+            })
+            producer = FakeProducer()
+
+            asyncio.run(publish_pending(store, producer, routing=routing))
+            self.assertEqual(store.db.execute("SELECT state FROM outbox").fetchone()[0], 'QUARANTINED')
+
+        self.assertEqual(producer.sent, [])
     @staticmethod
     def queue_result(store, input_topic, output_topic, *, review_required=True, offset=1):
         item, _ = store.ingest('fusion', input_topic, 0, offset, 1, b'{}')
@@ -59,9 +154,9 @@ class KafkaAdapterTest(unittest.TestCase):
 
     def test_outbox_cannot_publish_a_result_marked_as_not_requiring_human_review(self):
         self.assert_blocked_outbox('agent.test.fusion.v1', 'agent.test.threat-results.v1',
-                                   review_required=False)
+                                   state='QUARANTINED', review_required=False)
 
-    def test_waiting_for_first_send_does_not_publish_a_later_expired_item(self):
+    def test_pending_items_survive_retention_while_waiting_for_send(self):
         start = 1_000_000
         with closing(SQLiteStore(':memory:', retention_ms=24 * 3600 * 1000)) as store, patch(
             'threat_agent.storage.time.time', return_value=start,
@@ -78,19 +173,92 @@ class KafkaAdapterTest(unittest.TestCase):
 
             producer = SlowProducer()
             asyncio.run(publish_pending(store, producer))
-            self.assertEqual(len(producer.sent), 1)
+            self.assertEqual(len(producer.sent), 2)
 
-    def assert_blocked_outbox(self, source, destination, **options):
+    def test_quarantines_bad_stored_headers_and_publishes_later_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'agent.db'
+            with closing(SQLiteStore(path)) as store:
+                for offset in (1, 2):
+                    self.queue_result(store, 'agent.test.fusion.v1', 'agent.test.threat-results.v1',
+                                      offset=offset)
+                with store.db:
+                    store.db.execute("UPDATE outbox SET headers=? WHERE output_id=?", ('{', 'id-1'))
+                producer = FakeProducer()
+                asyncio.run(publish_pending(store, producer))
+                self.assertEqual(len(producer.sent), 1)
+                self.assertIn(('agent-message-id', b'id-2'), producer.sent[0][3])
+            with closing(SQLiteStore(path)) as reopened:
+                state = reopened.db.execute(
+                    'SELECT state, quarantine_reason, attempts FROM outbox WHERE output_id=?',
+                    ('id-1',),
+                ).fetchone()
+                self.assertEqual(tuple(state), ('QUARANTINED', 'invalid outbox headers', 0))
+                self.assertEqual(reopened.pending_outbox(), [])
+
+    def test_permanently_invalid_body_does_not_stop_publication(self):
+        with closing(SQLiteStore(':memory:')) as store:
+            for offset in (1, 2):
+                self.queue_result(store, 'agent.test.fusion.v1', 'agent.test.threat-results.v1',
+                                  offset=offset)
+            with store.db:
+                store.db.execute('UPDATE outbox SET body=? WHERE output_id=?', (b'{', 'id-1'))
+            producer = FakeProducer()
+            asyncio.run(publish_pending(store, producer))
+            self.assertEqual(len(producer.sent), 1)
+            self.assertIn(('agent-message-id', b'id-2'), producer.sent[0][3])
+            self.assertEqual(store.db.execute(
+                'SELECT quarantine_reason FROM outbox WHERE output_id=?', ('id-1',)
+            ).fetchone()[0], 'invalid outbox JSON body')
+
+    def test_transport_failure_keeps_message_pending_for_retry(self):
+        class FakeKafkaError(Exception):
+            retriable = False
+
+        class FakeKafkaTimeout(FakeKafkaError):
+            pass
+
+        class UnavailableProducer(FakeProducer):
+            async def send_and_wait(self, *args, **kwargs):
+                raise FakeKafkaTimeout('temporary broker failure')
+
+        with closing(SQLiteStore(':memory:')) as store:
+            self.queue_result(store, 'agent.test.fusion.v1', 'agent.test.threat-results.v1')
+            routing = _default_shadow_routing()
+            producer = FakeProducer()
+            async def exercise():
+                now = 5.0
+                clock = SimpleNamespace(time=lambda: now)
+                retry = await _flush_outbox(store, UnavailableProducer(), routing, clock, FakeKafkaError,
+                                            0, timeout_error=FakeKafkaTimeout)
+                self.assertEqual(store.pending_outbox()[0]['attempts'], 1)
+                self.assertEqual(retry, 6.0)
+                now = 5.5
+                self.assertEqual(await _flush_outbox(store, producer, routing, clock, FakeKafkaError,
+                                                     retry, timeout_error=FakeKafkaTimeout), retry)
+                self.assertEqual(producer.sent, [])
+                now = 6.0
+                self.assertEqual(await _flush_outbox(store, producer, routing, clock, FakeKafkaError,
+                                                     retry, timeout_error=FakeKafkaTimeout), 0)
+
+            asyncio.run(exercise())
+            self.assertEqual(len(producer.sent), 1)
+            self.assertEqual(store.pending_outbox(), [])
+
+    def assert_blocked_outbox(self, source, destination, *, state='PENDING', **options):
         with tempfile.TemporaryDirectory() as folder:
             store = SQLiteStore(Path(folder) / 'agent.db')
             try:
                 self.queue_result(store, source, destination, **options)
                 producer = FakeProducer()
-                with self.assertRaises(ValueError):
+                if state == 'PENDING':
+                    with self.assertRaises(ValueError):
+                        asyncio.run(publish_pending(store, producer))
+                else:
                     asyncio.run(publish_pending(store, producer))
                 self.assertEqual(producer.sent, [])
-                self.assertEqual(len(store.pending_outbox()), 1)
-                self.assertEqual(store.pending_outbox()[0]['attempts'], 0)
+                stored = store.db.execute('SELECT state, attempts FROM outbox').fetchone()
+                self.assertEqual(tuple(stored), (state, 0))
             finally:
                 store.close()
 
@@ -135,6 +303,9 @@ class KafkaAdapterTest(unittest.TestCase):
         kafka.AIOKafkaConsumer = lambda *args, **kwargs: DiscoveringProducer()
         structs = ModuleType('aiokafka.structs')
         structs.OffsetAndMetadata = object
+        errors = ModuleType('aiokafka.errors')
+        errors.KafkaError = type('KafkaError', (Exception,), {})
+        errors.KafkaTimeoutError = type('KafkaTimeoutError', (errors.KafkaError,), {})
         runtime = SimpleNamespace(close=lambda: None)
         async def run_discovery():
             loop = asyncio.get_running_loop()
@@ -143,7 +314,7 @@ class KafkaAdapterTest(unittest.TestCase):
 
         with patch.dict('os.environ', {'AGENT_KAFKA_BOOTSTRAP': '127.0.0.1:9092'},
                         clear=True), patch.dict(
-            sys.modules, {'aiokafka': kafka, 'aiokafka.structs': structs},
+            sys.modules, {'aiokafka': kafka, 'aiokafka.structs': structs, 'aiokafka.errors': errors},
         ), patch('threat_agent.kafka_app.build_runtime', return_value=runtime):
             with self.assertRaises(ValueError):
                 asyncio.run(run_discovery())

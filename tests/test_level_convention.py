@@ -25,8 +25,9 @@ class LevelConventionTest(unittest.TestCase):
 
     def test_level_five_is_normal_for_whitelist_consistency(self):
         result, _ = self.assess(5, whitelisted=True)
-        self.assertEqual(result['status'], 'ASSESSED')
-        self.assertNotIn('error_code', result)
+        self.assertEqual(result['status'], 'REQUIRES_REVIEW')
+        self.assertIn('PROVISIONAL_SCORING', result['review_reasons'])
+        self.assertNotIn('WHITELIST_CONFLICT', result['review_reasons'])
 
     def test_level_one_is_not_treated_as_normal(self):
         result, _ = self.assess(1, whitelisted=True)

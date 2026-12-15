@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import copy
-import hashlib
 import json
 import math
 import os
@@ -215,7 +214,6 @@ def derive_type_evidence(fusion, taxonomy=None):
         'taxonomy': (None if taxonomy is None else {
             'version': taxonomy['version'],
             'source': taxonomy['source'],
-            'sha256': _type_taxonomy_sha256(taxonomy),
         }),
     }
     if taxonomy is None or not observations:
@@ -268,14 +266,3 @@ def snapshot_type_taxonomy(taxonomy):
     return snapshot
 
 
-def _type_taxonomy_sha256(taxonomy):
-    canonical_mappings = {}
-    for source_kind, mapping in taxonomy['mappings'].items():
-        canonical_mappings[source_kind] = sorted(({
-            'raw_type': f'{type(raw_type).__name__}:{raw_type}', 'label': label,
-        } for raw_type, label in mapping.items()), key=lambda item: item['raw_type'])
-    canonical = {'version': taxonomy['version'], 'source': taxonomy['source'],
-                 'mappings': canonical_mappings}
-    return hashlib.sha256(json.dumps(
-        canonical, sort_keys=True, ensure_ascii=False,
-        separators=(',', ':')).encode('utf-8')).hexdigest()

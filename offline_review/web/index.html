@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>离线评估复核</title>
+  <link rel="stylesheet" href="/assets/review.css">
+  <script defer src="/assets/review.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <h1>离线评估复核</h1>
+      <span class="mode">评估记录</span>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="panel records" aria-labelledby="records-title">
+      <div class="records-heading">
+        <h2 id="records-title">评估记录</h2>
+        <button type="button" class="quiet" id="global-mode" disabled>全局提问</button>
+      </div>
+      <div id="record-list">正在读取记录…</div>
+      <nav id="record-pages" aria-label="记录分页" hidden>
+        <button type="button" class="quiet" id="prev-page">上一页</button>
+        <span id="page-number" aria-live="polite"></span>
+        <button type="button" class="quiet" id="next-page">下一页</button>
+      </nav>
+    </aside>
+
+    <section class="panel review" aria-labelledby="chat-title">
+      <div class="review-heading">
+        <div>
+          <h2 id="chat-title">复核问答</h2>
+          <p id="scope">全局提问</p>
+        </div>
+        <button type="button" class="quiet" id="statistics" disabled>全局统计</button>
+        <button type="button" class="quiet" id="history" aria-expanded="false" aria-controls="history-list" disabled>历史对话</button>
+        <button type="button" class="quiet" id="new-chat">新对话</button>
+      </div>
+      <nav id="history-list" aria-label="历史对话" hidden></nav>
+      <section id="inspection" aria-label="当前评估详情" hidden></section>
+      <div id="messages" role="log" aria-label="对话消息" aria-live="polite">
+        <p class="assistant message">选中记录后可问「该目标的径向速度是多少？」；也可以查询评估记录、等级或理由。可单独或同时复核等级（1 至 5）和分数（0 至 100）。请填写复核理由，核对后点击或输入「确认复核」。对话原文会保存在本机，可从「历史对话」继续。</p>
+      </div>
+      <section id="review-panel" hidden aria-label="待完成复核">
+        <strong id="review-bound"></strong>
+        <p id="review-hint"></p>
+        <textarea id="review-note" maxlength="996" rows="2" aria-label="复核理由" placeholder="仅填写复核理由，普通提问请使用下方问答框"></textarea>
+        <div class="review-actions">
+
+          <button type="button" id="prepare-review" class="primary">生成确认草稿</button>
+          <button type="button" id="keep-chatting" class="quiet">继续提问</button>
+          <button type="button" id="cancel-review" class="quiet">取消复核</button>
+        </div>
+      </section>
+      <form id="composer">
+        <label class="visually-hidden" for="prompt">输入问题或复核建议</label>
+        <div class="input-row">
+          <textarea id="prompt" rows="2" maxlength="1000" placeholder="输入问题或复核建议…" required></textarea>
+          <button class="primary" id="send" type="submit" disabled>发送</button>
+        </div>
+        <p id="chat-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

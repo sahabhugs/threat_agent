@@ -1,5 +1,4 @@
 """Optional, non-authoritative review of candidate prose against evidence."""
-import hashlib
 import json
 import os
 
@@ -18,11 +17,6 @@ category 只能为 NUMERIC_CONTRADICTION、UNSUPPORTED_INFERENCE、MISSING_QUALI
 evidence_refs 是 evidence 中实际存在的 JSON 指针数组；证据不足时允许空数组，不得虚构缺失字段引用。
 SUPPORTED 必须对应空 findings，其他 verdict 必须给出问题项。不要输出自然语言理由或任何分数。
 '''.strip()
-
-
-def _sha(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
-                                     allow_nan=False).encode('utf-8')).hexdigest()
 
 
 def _exists(document, pointer):
@@ -47,7 +41,7 @@ class LocalExplanationReviewer(OpenAICompatibleModel):
         explanation = {key: candidate[key] for key in ('reasoning', 'key_factors', 'uncertainties')}
         payload = {'evidence': evidence, 'explanation': explanation}
         metadata = {'authoritative': False, 'version': 'auxiliary-text-review-v1',
-                    'model_id': self.model, 'request_sha256': _sha(payload)}
+                    'model_id': self.model}
         body = {'model': self.model, 'temperature': 0, 'max_tokens': 512,
                 'response_format': {'type': 'json_object'}, 'messages': [
                     {'role': 'system', 'content': REVIEW_PROMPT},
@@ -61,8 +55,7 @@ class LocalExplanationReviewer(OpenAICompatibleModel):
         try:
             reply = _decode_content(response['choices'][0]['message']['content'])
             self._validate(reply, evidence, explanation)
-            return {**metadata, 'status': reply['verdict'], 'findings': reply['findings'],
-                    'response_sha256': _sha(reply)}
+            return {**metadata, 'status': reply['verdict'], 'findings': reply['findings']}
         except (ValueError, TypeError, KeyError, IndexError):
             return {**metadata, 'status': 'INVALID_OUTPUT', 'findings': []}
 

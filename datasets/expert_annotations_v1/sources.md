@@ -2,17 +2,19 @@
 
 ## 项目内部来源
 
-| 来源 | 版本或 SHA-256 | 用途 |
+| 来源 | 版本或文件名 | 用途 |
 |---|---|---|
-| `数据分析中心-威胁评估与反制策略-内部-1104(1).docx` | `IG2.482.062/V1.0.2`；登记 SHA-256 `cb2ee1a1974d5486bb8bb11811c3fa837a363256f18bcd2467340a1cdd5ea007` | 五维结构、权重、分档、名单和上浮规则 |
-| `docs/接口示例/多源数据融合威胁评估请求示例.json` | `e466901d0c09ad384d8fe0750f88afdb538d8c40c1741f291b36420730c8829a` | 仿真报文结构和基础字段 |
-| `docs/接口示例/作战要素请求示例.json` | `d95b216d9d1e528528921e93dc52ee1a79b35a6f5c9330c92a8bb697c7da28b2` | 防护中心、半径和区域字段 |
-| `threat_level_assessment.drl` | `c0eae2e91fc4b59edf6326f5bc54f676ef35e64c875fea89db3e7a94d741e9cb` | 五维可执行计分与等级上浮 |
-| `ThreatAssessmentRequestMapper.java` | `a273e1dbaf826410eee5788c4eab6f62097e27d4f3b8e99fab9de5447115b466` | 报文字段、单位、类型、链路和区域映射 |
-| `ThreatLevel.java` | `50f6f3a941786d6088e8b30501f164cc9fd95d94158712e12c31b765aa5be35c` | LOW至CRITICAL内部枚举及标签，不直接作为外发数值 |
-| `ThreatAssessmentFusionTarget.java` | `cc8257e95fdccc8c58708151b7fb6757f02fbf4e2c72a795ee466482fe1463e7` | 6.1.3对外等级映射：CRITICAL=1、LOW=5 |
+| `数据分析中心-威胁评估与反制策略-内部-1104(1).docx` | `IG2.482.062/V1.0.2` | 五维结构、权重、分档、名单和上浮规则 |
+| `docs/接口示例/多源数据融合威胁评估请求示例.json` | 文件名及输入快照 | 仿真报文结构和基础字段；2.0.1 同步新增 aircraft_type 字段 |
+| `docs/接口示例/作战要素请求示例.json` | 文件名及输入快照 | 防护中心、半径和区域字段 |
+| `threat_level_assessment.drl` | 文件名 | 五维可执行计分与等级上浮 |
+| `ThreatAssessmentRequestMapper.java` | 文件名 | 报文字段、单位、类型、链路和区域映射 |
+| `ThreatLevel.java` | 文件名 | LOW至CRITICAL内部枚举及标签，不直接作为外发数值 |
+| `ThreatAssessmentFusionTarget.java` | 文件名 | 6.1.3对外等级映射：CRITICAL=1、LOW=5 |
 
-内部 Word 文档在生成本数据集时被其他进程占用，未重新计算文件哈希；本表使用仓库审查文档已登记的版本与哈希。正文和8个表格已通过只读结构提取复核，未核对版式或页码。
+内部 Word 文档在生成本数据集时被其他进程占用；正文和8个表格已通过只读结构提取复核，未核对版式或页码。
+
+2026-12-01 更新说明：融合样例新增 `aircraft_type` 字段；只读核对 `ThreatAssessmentFusionTarget.java` 的 externalLevel 仍为 CRITICAL=1、VERY_HIGH=2、HIGH=3、MEDIUM=4、LOW=5，未修改 Java 代码。本次未重新核验 Word，也未新增专家标注。
 
 ## 外部正式依据
 
